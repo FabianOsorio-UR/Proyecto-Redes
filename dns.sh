@@ -2,11 +2,11 @@
 set -euo pipefail
 
 
-# DNS primario interno  : 192.168.102.20  
+# DNS primario interno  : 192.168.100.20  
 # DNS secundario externo: 172.16.50.20    
 # Web DMZ publica       : 172.16.50.10    
 # Relay correo DMZ      : 172.16.50.30    
-# Archivos interno      : 192.168.100.40  
+# Archivos interno      : 192.168.100.30  
 
 LAB_DIR="$PWD/dns-lab-secure"
 IMAGE_NAME="bind9-secure-lab:1.0"
@@ -15,18 +15,22 @@ IMAGE_NAME="bind9-secure-lab:1.0"
 PUBLIC_NET_NAME="dmz_public_dns"
 PRIVATE_NET_NAME="dmz_private_dns"
 PUBLIC_SUBNET="172.16.50.0/24"
-PRIVATE_SUBNET="192.168.102.0/24"
+//PRIVATE_SUBNET="192.168.102.0/24"
+PRIVATE_SUBNET="192.168.100.0/24"
 
 # IPs del proyecto
 WEB_IP="172.16.50.10"
 DNS_SLAVE_PUBLIC_IP="172.16.50.20"
 MAIL_RELAY_IP="172.16.50.30"
-DNS_MASTER_PRIVATE_IP="192.168.102.20"
-DNS_SLAVE_PRIVATE_IP="192.168.102.21"   
-FILE_SERVER_IP="192.168.100.40"          
+//DNS_MASTER_PRIVATE_IP="192.168.102.20"
+DNS_MASTER_PRIVATE_IP="192.168.100.20"
+//DNS_SLAVE_PRIVATE_IP="192.168.102.21"   
+DNS_SLAVE_PRIVATE_IP="192.168.100.21"   
+//FILE_SERVER_IP="192.168.100.40"          
+FILE_SERVER_IP="192.168.100.30"
 
-
-ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.101.0/24; 192.168.102.0/24; 192.168.103.0/24; 192.168.110.0/24;"
+//ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.101.0/24; 192.168.102.0/24; 192.168.103.0/24; 192.168.110.0/24;"
+ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 220.200.20.0/24;"
 
 echo "[1/9] Verificando Docker..."
 if ! command -v docker >/dev/null 2>&1; then
@@ -319,6 +323,8 @@ docker exec dns-slave dig +short @${DNS_SLAVE_PUBLIC_IP} www.eltiempo.com
 echo "--- SLAVE: micorreo.com -> RELAY DE CORREO ---"
 docker exec dns-slave dig +short @${DNS_SLAVE_PUBLIC_IP} micorreo.com
 
+
+: << 'OFF'
 echo ""
 echo "============================================================"
 echo "LAB DNS SEGURO LEVANTADO"
@@ -347,3 +353,4 @@ echo "docker exec -it dns-slave dig axfr eltiempo.com @${DNS_MASTER_PRIVATE_IP}"
 echo "docker exec -it dns-slave dig axfr micorreo.com @${DNS_MASTER_PRIVATE_IP}"
 echo "docker exec -it dns-slave dig axfr misarchivos.com @${DNS_MASTER_PRIVATE_IP}" 
 echo "============================================================"
+OFF

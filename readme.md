@@ -15,18 +15,18 @@ De acuerdo con la tabla de segmentación, el sistema se divide en las siguientes
 | **LAN** | 192.168.110.0/24 | 192.168.110.1 | Red de usuarios internos (PC1, PC2) |
 | **DMZ_Private** | 192.168.100.0/24 | 192.168.101.1 | Servidores internos (LDAP, DNS Int, Mail Server) |
 
-## 🛠️ Tecnologías Utilizadas
+## Tecnologías Utilizadas
 * **Docker & Docker Compose**: Para la orquestación y el aislamiento de servicios.
 * **Ubuntu 22.04**: Sistema operativo base del contenedor.
 * **nftables**: Framework de filtrado de paquetes y NAT de Linux.
 
-## 📁 Estructura del Proyecto
+## Estructura del Proyecto
 * `docker-compose.yml`: Define redes, volúmenes y la configuración del contenedor `fw-ubuntu`.
 * `firewall/Dockerfile`: Construcción de la imagen personalizada con herramientas de red.
 * `firewall/nftables.conf`: Archivo principal con las reglas de filtrado y NAT.
 * `firewall/start.sh`: Script de inicialización que carga las reglas al arrancar el contenedor.
 
-## 🔧 Instalación y Despliegue
+## Instalación y Despliegue
 Para levantar el firewall y asegurar que se reconstruya la imagen con los últimos cambios en las reglas:
 
 ```bash

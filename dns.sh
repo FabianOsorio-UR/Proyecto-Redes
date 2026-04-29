@@ -72,17 +72,22 @@ cat > "$LAB_DIR/master/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
-    listen-on { 127.0.0.1; ${DNS_MASTER_PRIVATE_IP}; };
+    // listen-on { 127.0.0.1; ${DNS_MASTER_PRIVATE_IP}; };
+    listen-on { any; };
     listen-on-v6 { none; };
 
     // Evita open resolver
     allow-query { ${ALLOWED_ACL} };
-    allow-recursion { ${ALLOWED_ACL} };
-    allow-query-cache { ${ALLOWED_ACL} };
-    recursion yes;
+    //allow-recursion { ${ALLOWED_ACL} };
+    //allow-query-cache { ${ALLOWED_ACL} };
+    //recursion yes;
 
     // Forwarders para resolver dominios externos no definidos localmente.
-    forwarders { 8.8.8.8; 1.1.1.1; };
+    //forwarders { 8.8.8.8; 1.1.1.1; };
+
+    allow-recursion { none; };
+    allow-query-cache { none; };
+    recursion no;
 
     // Bloqueo global de transferencia; cada zona define excepciones si aplica.
     allow-transfer { none; };
@@ -208,15 +213,19 @@ cat > "$LAB_DIR/slave/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
-    listen-on { 127.0.0.1; ${DNS_SLAVE_PUBLIC_IP}; ${DNS_SLAVE_PRIVATE_IP}; };
+    // listen-on { 127.0.0.1; ${DNS_SLAVE_PUBLIC_IP}; ${DNS_SLAVE_PRIVATE_IP}; };
+    listen-on { any; };
     listen-on-v6 { none; };
 
     allow-query { ${ALLOWED_ACL} };
-    allow-recursion { ${ALLOWED_ACL} };
-    allow-query-cache { ${ALLOWED_ACL} };
-    recursion yes;
+    //allow-recursion { ${ALLOWED_ACL} };
+    //allow-query-cache { ${ALLOWED_ACL} };
+    //recursion yes;
 
-    forwarders { 8.8.8.8; 1.1.1.1; };
+    //forwarders { 8.8.8.8; 1.1.1.1; };
+    allow-recursion { none; };
+    allow-query-cache { none; };
+    recursion no;
 
     allow-transfer { none; };
 
@@ -224,9 +233,9 @@ options {
     hostname "hidden";
     server-id none;
 
-    dnssec-validation auto;
-    max-cache-ttl 3600;
-    max-ncache-ttl 300;
+    //dnssec-validation auto;
+    //max-cache-ttl 3600;
+    //max-ncache-ttl 300;
 
     minimal-responses yes;
     max-udp-size 512;
@@ -336,5 +345,5 @@ echo ""
 echo "Seguridad AXFR:"
 echo "docker exec -it dns-slave dig axfr eltiempo.com @${DNS_MASTER_PRIVATE_IP}"
 echo "docker exec -it dns-slave dig axfr micorreo.com @${DNS_MASTER_PRIVATE_IP}"
-echo "docker exec -it dns-slave dig axfr misarchivos.com @${DNS_MASTER_PRIVATE_IP} 
+echo "docker exec -it dns-slave dig axfr misarchivos.com @${DNS_MASTER_PRIVATE_IP}" 
 echo "============================================================"

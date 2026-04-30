@@ -1,0 +1,27 @@
+# 1. Base oficial
+FROM ubuntu:22.04
+
+# 2. Evitar bloqueos
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 3. Instalación de herramientas y Entorno Gráfico (XFCE es más ligero para Docker)
+RUN apt-get update && apt-get install -y \
+    xfce4 \
+    xfce4-goodies \
+    tightvncserver \
+    x11vnc \
+    xvfb \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    curl
+
+# 4. Configuración estética (Colores Ubuntu)
+RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;32m\])-[\[\e[0m\]\w\[\e[0;32m\]]\n\[\e[0;32m\]└─\[\e[1;34m\]# \[\e[0m\]"' >> ~/.bashrc
+
+# 5. Configuración de IP "Permanente"
+RUN mkdir -p /etc/network && echo "iface eth0 inet static\naddress 220.200.20.30\nnetmask 255.255.255.0\ngateway 220.200.20.1" > /etc/network/interfaces
+
+# 6. Puerto para el entorno gráfico
+EXPOSE 5902

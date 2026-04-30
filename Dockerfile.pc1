@@ -1,0 +1,28 @@
+# 1. Base oficial
+FROM kalilinux/kali-rolling
+
+# 2. Evitar bloqueos por preguntas de configuración
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 3. Instalación de herramientas, red y Entorno Gráfico (XFCE + VNC)
+RUN apt-get update && apt-get install -y \
+    kali-desktop-xfce \
+    tightvncserver \
+    x11vnc \
+    xvfb \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    vim \
+    curl
+
+# 4. Configuración estética (Colores Kali)
+RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
+
+# 5. Configuración de IP "Permanente" (Requisito del Excel)
+RUN mkdir -p /etc/network && echo "iface eth0 inet static\naddress 220.200.20.20\nnetmask 255.255.255.0\ngateway 220.200.20.1" > /etc/network/interfaces
+
+# 6. Puerto para el entorno gráfico (VNC)
+EXPOSE 5901
+

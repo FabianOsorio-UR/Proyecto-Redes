@@ -4,6 +4,7 @@ services:
   firewall-fw:
     build: .
     container_name: fw-ubuntu
+    hostname: firewall
     privileged: true
     cap_add:
       - NET_ADMIN

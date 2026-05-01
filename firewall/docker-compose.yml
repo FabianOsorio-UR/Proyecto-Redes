@@ -20,6 +20,16 @@ services:
     restart: always
     tty: true
 
+  proxy:
+    build: ../proxy
+    container_name: web-proxy
+    networks:
+      lan_net:
+        ipv4_address: 220.200.20.10
+    depends_on:
+      - firewall-fw
+    restart: always
+
 networks:
   wan_net:
     driver: bridge

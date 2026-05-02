@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
 
 # Copiar archivos de configuración y script
 COPY start.sh /start.sh
+COPY nftables.conf.template /etc/nftables.conf.template
 COPY nftables.conf /etc/nftables.conf
 
 # Dar permisos de ejecución al script

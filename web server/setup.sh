@@ -14,7 +14,6 @@ echo "🔐 Instalando CA local..."
 mkcert -install
 
 echo "📜 Generando certificado para 172.16.50.10..."
-cd /home/kali/proyecto  # Cambia por la ruta del proyecto
 mkdir -p certs
 mkcert 172.16.50.10
 mv 172.16.50.10.pem certs/server.crt

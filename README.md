@@ -65,5 +65,40 @@ docker exec -it ldap-pruebas ldapadd -x -D "cn=admin,dc=ejemplo,dc=com" -w admin
 docker exec -it ldap-pruebas ldapadd -x -D "cn=admin,dc=ejemplo,dc=com" -w admin1234 -f /tmp/usuarios.ldif
 ```
 
+## 5. Crear el archivo de grupos (areas.ldif)
+Copia este bloque para crear los grupos de Contabilidad y Marketing.
+```bash
+cat <<EOF > areas.ldif
+# Grupo de Contabilidad
+dn: cn=contabilidad,ou=Groups,dc=ejemplo,dc=com
+objectClass: groupOfNames
+cn: contabilidad
+description: Grupo con permisos de lectura y escritura
+member: cn=Juan Perez,ou=People,dc=ejemplo,dc=com
 
+# Grupo de Marketing
+dn: cn=marketing,ou=Groups,dc=ejemplo,dc=com
+objectClass: groupOfNames
+cn: marketing
+description: Grupo con permisos de solo lectura
+member: cn=Juan Perez,ou=People,dc=ejemplo,dc=com
+EOF
+
+```
+
+## 6. Para cargar los grupos al servidor
+
+```bash
+docker cp areas.ldif ldap-pruebas:/tmp/
+docker exec -it ldap-pruebas ldapadd -x -D "cn=admin,dc=ejemplo,dc=com" -w admin1234 -f /tmp/areas.ldif
+```
+
+## 7. Para consultar que grupos existen y los usuarios que pertenecen a ellos.
+```bash
+docker exec -it ldap-pruebas ldapsearch -x \
+  -D "cn=admin,dc=ejemplo,dc=com" \
+  -w admin1234 \
+  -b "ou=Groups,dc=ejemplo,dc=com" \
+  "(objectClass=groupOfNames)"
+```
 

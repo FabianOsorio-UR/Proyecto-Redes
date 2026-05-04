@@ -1,0 +1,16 @@
+myhostname = mail-server.empresa.local
+mydomain = empresa.local
+myorigin = $mydomain
+
+inet_interfaces = all
+inet_protocols = ipv4
+
+mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
+
+home_mailbox = Maildir/
+
+mynetworks = 127.0.0.0/8 10.38.32.0/24 172.16.50.0/24 192.168.100.0/24 220.200.20.0/24
+
+smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
+
+maillog_file = /var/log/mail.log

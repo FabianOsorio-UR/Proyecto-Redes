@@ -1,0 +1,16 @@
+services:
+  mail-relay:
+    build: .
+    container_name: mail-relay
+    hostname: relay
+    domainname: empresa.local
+    cap_add:
+      - NET_ADMIN
+    networks:
+      DMZ_Pub:
+        ipv4_address: 172.16.50.30
+
+networks:
+  DMZ_Pub:
+    external: true
+

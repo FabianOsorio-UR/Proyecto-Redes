@@ -13,7 +13,7 @@ Servidor Apache en Docker que siempre estará disponible en `http://172.16.50.10
 ```bash
 # 1. Clonar el repositorio
 git clone https://github.com/FabianOsorio-UR/Proyecto-Redes.git
-cd Proyecto-Redes/Servidor-Web
+cd Proyecto-Redes/web server
 
 # 2. Ejecutar el script de configuración
 chmod +x setup.sh

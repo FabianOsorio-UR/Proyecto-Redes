@@ -1,0 +1,35 @@
+# 1. Base oficial
+FROM ubuntu:22.04
+
+# 2. Evitar bloqueos
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 3. Instalación de herramientas y Entorno Gráfico
+RUN apt-get update && apt-get install -y \
+    xfce4 \
+    xfce4-goodies \
+    tightvncserver \
+    x11vnc \
+    xvfb \
+    novnc \
+    websockify \
+    python3 \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# 4. Configuración estética (Colores Ubuntu)
+RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;32m\])-[\[\e[0m\]\w\[\e[0;32m\]]\n\[\e[0;32m\]└─\[\e[1;34m\]# \[\e[0m\]"' >> ~/.bashrc
+
+# 5. Copiar script de arranque
+COPY entrypoint_pc2.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# 6. Puertos
+EXPOSE 5900 6080
+
+CMD ["/entrypoint.sh"]

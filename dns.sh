@@ -15,21 +15,21 @@ IMAGE_NAME="bind9-secure-lab:1.0"
 PUBLIC_NET_NAME="dmz_public_dns"
 PRIVATE_NET_NAME="dmz_private_dns"
 PUBLIC_SUBNET="172.16.50.0/24"
-//PRIVATE_SUBNET="192.168.102.0/24"
+#PRIVATE_SUBNET="192.168.102.0/24"
 PRIVATE_SUBNET="192.168.100.0/24"
 
 # IPs del proyecto
 WEB_IP="172.16.50.10"
 DNS_SLAVE_PUBLIC_IP="172.16.50.20"
 MAIL_RELAY_IP="172.16.50.30"
-//DNS_MASTER_PRIVATE_IP="192.168.102.20"
+#DNS_MASTER_PRIVATE_IP="192.168.102.20"
 DNS_MASTER_PRIVATE_IP="192.168.100.20"
-//DNS_SLAVE_PRIVATE_IP="192.168.102.21"   
+#DNS_SLAVE_PRIVATE_IP="192.168.102.21"   
 DNS_SLAVE_PRIVATE_IP="192.168.100.21"   
-//FILE_SERVER_IP="192.168.100.40"          
+#FILE_SERVER_IP="192.168.100.40"          
 FILE_SERVER_IP="192.168.100.30"
 
-//ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.101.0/24; 192.168.102.0/24; 192.168.103.0/24; 192.168.110.0/24;"
+#ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.101.0/24; 192.168.102.0/24; 192.168.103.0/24; 192.168.110.0/24;"
 ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 220.200.20.0/24;"
 
 echo "[1/9] Verificando Docker..."
@@ -76,41 +76,41 @@ cat > "$LAB_DIR/master/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
-    // listen-on { 127.0.0.1; ${DNS_MASTER_PRIVATE_IP}; };
+    # listen-on { 127.0.0.1; ${DNS_MASTER_PRIVATE_IP}; };
     listen-on { any; };
     listen-on-v6 { none; };
 
-    // Evita open resolver
+    # Evita open resolver
     allow-query { ${ALLOWED_ACL} };
-    //allow-recursion { ${ALLOWED_ACL} };
-    //allow-query-cache { ${ALLOWED_ACL} };
-    //recursion yes;
+    #allow-recursion { ${ALLOWED_ACL} };
+    #allow-query-cache { ${ALLOWED_ACL} };
+    #recursion yes;
 
-    // Forwarders para resolver dominios externos no definidos localmente.
-    //forwarders { 8.8.8.8; 1.1.1.1; };
+    # Forwarders para resolver dominios externos no definidos localmente.
+    #forwarders { 8.8.8.8; 1.1.1.1; };
 
     allow-recursion { none; };
     allow-query-cache { none; };
     recursion no;
 
-    // Bloqueo global de transferencia; cada zona define excepciones si aplica.
+    # Bloqueo global de transferencia; cada zona define excepciones si aplica.
     allow-transfer { none; };
 
-    // Anti-fingerprinting.
+    # Anti-fingerprinting.
     version "not disclosed";
     hostname "hidden";
     server-id none;
 
-    // Mitigación de cache poisoning.
+    # Mitigación de cache poisoning.
     dnssec-validation auto;
     max-cache-ttl 3600;
     max-ncache-ttl 300;
 
-    // Reduce superficie de respuesta/amplificación.
+    # Reduce superficie de respuesta/amplificación.
     minimal-responses yes;
     max-udp-size 512;
 
-    // Rate limiting básico contra floods/amplificación.
+    # Rate limiting básico contra floods/amplificación.
     rate-limit {
         responses-per-second 5;
         window 5;
@@ -217,16 +217,16 @@ cat > "$LAB_DIR/slave/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
-    // listen-on { 127.0.0.1; ${DNS_SLAVE_PUBLIC_IP}; ${DNS_SLAVE_PRIVATE_IP}; };
+    # listen-on { 127.0.0.1; ${DNS_SLAVE_PUBLIC_IP}; ${DNS_SLAVE_PRIVATE_IP}; };
     listen-on { any; };
     listen-on-v6 { none; };
 
     allow-query { ${ALLOWED_ACL} };
-    //allow-recursion { ${ALLOWED_ACL} };
-    //allow-query-cache { ${ALLOWED_ACL} };
-    //recursion yes;
+    #allow-recursion { ${ALLOWED_ACL} };
+    #allow-query-cache { ${ALLOWED_ACL} };
+    #recursion yes;
 
-    //forwarders { 8.8.8.8; 1.1.1.1; };
+    #forwarders { 8.8.8.8; 1.1.1.1; };
     allow-recursion { none; };
     allow-query-cache { none; };
     recursion no;
@@ -237,9 +237,9 @@ options {
     hostname "hidden";
     server-id none;
 
-    //dnssec-validation auto;
-    //max-cache-ttl 3600;
-    //max-ncache-ttl 300;
+    #dnssec-validation auto;
+    #max-cache-ttl 3600;
+    #max-ncache-ttl 300;
 
     minimal-responses yes;
     max-udp-size 512;

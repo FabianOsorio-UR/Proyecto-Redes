@@ -151,7 +151,7 @@ zone "micorreo.com" {
 zone "misarchivos.com" {
     type master;
     file "/etc/bind/db.misarchivos.com";
-    // Esta zona interna NO se transfiere al DNS público secundario.
+    # Esta zona interna NO se transfiere al DNS público secundario.
     allow-transfer { none; };
 };
 EOF

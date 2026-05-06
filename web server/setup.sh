@@ -27,4 +27,4 @@ echo -e "${GREEN}[4/4] Levantando Apache en la DMZ Pública...${NC}"
 docker-compose up -d
 
 echo -e "${GREEN}✅ ¡TODO LISTO!${NC}"
-echo -e "🔗 Accede vía: https://172.16.50.10"
+echo -e "🔗 Accede vía: https://172.16.50.20"

@@ -75,3 +75,19 @@ echo "✅ ¡LDAP LISTO!"
 echo "📍 IP Estática: 198.168.100.10"
 echo "🔑 Admin DN: cn=admin,dc=ejemplo,dc=com"
 echo "🔒 Admin Pass: admin1234"
+
+docker rm -f phpldapadmin-pruebas >/dev/null 2>&1
+
+docker run -d \
+  --name phpldapadmin-pruebas \
+  --network dmz_priv_net \
+  --ip 198.168.100.20 \
+  -p 443:443 \
+  -e PHPLDAPADMIN_LDAP_HOSTS=198.168.100.10 \
+  -e PHPLDAPADMIN_HTTPS=true \
+  -e PHPLDAPADMIN_HTTPS_DETECTION=true \
+  -e PHPLDAPADMIN_BIND_ID="cn=admin,dc=ejemplo,dc=com" \
+  osixia/phpldapadmin:latest
+
+echo "Interfaz grafica disponible en https://localhost:433"
+

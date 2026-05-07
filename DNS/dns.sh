@@ -12,8 +12,8 @@ LAB_DIR="$PWD/dns-lab-secure"
 IMAGE_NAME="bind9-secure-lab:1.0"
 
 # Redes Docker
-PUBLIC_NET_NAME="dmz_public_dns"
-PRIVATE_NET_NAME="dmz_private_dns"
+PUBLIC_NET_NAME="firewall_dmz_pub_net"
+PRIVATE_NET_NAME="firewall_dmz_priv_net"
 PUBLIC_SUBNET="172.16.50.0/24"
 #PRIVATE_SUBNET="192.168.102.0/24"
 PRIVATE_SUBNET="192.168.100.0/24"
@@ -67,8 +67,8 @@ EOF
 docker build -t "$IMAGE_NAME" "$LAB_DIR" >/dev/null
 
 echo "[4/9] Creando redes Docker con las IPs del proyecto..."
-docker network create --subnet "$PUBLIC_SUBNET" "$PUBLIC_NET_NAME" >/dev/null
-docker network create --subnet "$PRIVATE_SUBNET" "$PRIVATE_NET_NAME" >/dev/null
+# docker network create --subnet "$PUBLIC_SUBNET" "$PUBLIC_NET_NAME" >/dev/null
+# docker network create --subnet "$PRIVATE_SUBNET" "$PRIVATE_NET_NAME" >/dev/null
 
 
 echo "[5/9] Generando configuración segura del DNS MASTER..."

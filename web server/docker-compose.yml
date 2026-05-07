@@ -6,6 +6,9 @@ services:
     image: httpd:2.4
     container_name: apache
     restart: unless-stopped
+    networks:
+      dmz_pub_net:
+        ipv4_address: 172.16.50.20
     ports:
       - "80:80"
       - "443:443"
@@ -28,3 +31,8 @@ services:
 
 volumes:
   apache_logs:
+
+networks:
+  dmz_pub_net:
+    external: true
+    name: firewall_dmz_pub_net

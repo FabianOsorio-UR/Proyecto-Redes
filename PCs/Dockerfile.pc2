@@ -1,0 +1,46 @@
+# 1. Base oficial
+FROM ubuntu:22.04
+
+# 2. Evitar bloqueos
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 3. Preparar repositorio de Mozilla (Para Firefox sin Snap) e instalar herramientas
+RUN apt-get update && apt-get install -y software-properties-common gnupg curl && \
+    add-apt-repository ppa:mozillateam/ppa -y && \
+    echo 'Package: *\nPin: release o=LP-PPA-mozillateam\nPin-Priority: 1001' > /etc/apt/preferences.d/mozilla-firefox
+
+# 4. Instalación masiva de herramientas y Entorno Gráfico
+RUN apt-get update && apt-get install -y \
+    xfce4 \
+    xfce4-goodies \
+    tightvncserver \
+    x11vnc \
+    xvfb \
+    novnc \
+    websockify \
+    python3 \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    firefox \
+    && rm -rf /var/lib/apt/lists/*
+
+# 5. Instalación de Metasploit Framework
+RUN curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb > msfinstall && \
+    chmod 755 msfinstall && \
+    ./msfinstall && \
+    rm msfinstall
+
+# 6. Configuración estética
+RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;32m\])-[\[\e[0m\]\w\[\e[0;32m\]]\n\[\e[0;32m\]└─\[\e[1;34m\]# \[\e[0m\]"' >> ~/.bashrc
+
+# 7. Copiar script de arranque
+COPY entrypoint_pc2.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# 8. Puertos
+EXPOSE 5900 6080
+
+CMD ["/entrypoint.sh"]

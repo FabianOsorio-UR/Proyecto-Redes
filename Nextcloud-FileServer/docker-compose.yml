@@ -1,0 +1,111 @@
+# =============================================================
+# docker-compose.yml - Nextcloud File Server
+# Compose V2 (sin campo 'version' obsoleto)
+# =============================================================
+
+services:
+
+  # -- 1. BASE DE DATOS: MariaDB ----------------------------
+  db:
+    image: mariadb:10.11             # Version LTS fija, NUNCA usar :latest
+    container_name: nextcloud_db
+    restart: unless-stopped
+    command:
+      - --transaction-isolation=READ-COMMITTED
+      - --binlog-format=ROW
+      - --innodb-file-per-table=1
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE:      ${MYSQL_DATABASE}
+      MYSQL_USER:          ${MYSQL_USER}
+      MYSQL_PASSWORD:      ${MYSQL_PASSWORD}
+      MYSQL_CHARACTER_SET: utf8mb4
+      MYSQL_COLLATION:     utf8mb4_general_ci
+    volumes:
+      - /srv/nextcloud/db:/var/lib/mysql
+    networks:
+      - nextcloud_internal
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # -- 2. NEXTCLOUD (aplicacion principal) ------------------
+  nextcloud:
+    image: nextcloud:28-apache
+    container_name: nextcloud_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST:               db
+      MYSQL_DATABASE:           ${MYSQL_DATABASE}
+      MYSQL_USER:               ${MYSQL_USER}
+      MYSQL_PASSWORD:           ${MYSQL_PASSWORD}
+      NEXTCLOUD_ADMIN_USER:     ${NEXTCLOUD_ADMIN_USER}
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD}
+      NEXTCLOUD_TRUSTED_DOMAINS: ${NEXTCLOUD_TRUSTED_DOMAINS}
+      NEXTCLOUD_DATA_DIR:        ${NEXTCLOUD_DATA_DIR}
+      PHP_UPLOAD_LIMIT:          ${PHP_UPLOAD_LIMIT}
+      PHP_MEMORY_LIMIT:          ${PHP_MEMORY_LIMIT}
+      TRUSTED_PROXIES:           nginx
+      OVERWRITEPROTOCOL:         https
+      OVERWRITE_CLI_URL:         https://192.168.100.40
+    volumes:
+      # PERSISTENCIA CRITICA: configuracion (config.php y demas)
+      - /srv/nextcloud/config:/var/www/html/config
+      # PERSISTENCIA CRITICA: archivos de usuarios
+      - /srv/nextcloud/data:/var/www/html/data
+      # Apps instaladas en Nextcloud
+      - nextcloud_apps:/var/www/html/custom_apps
+      # Archivos core HTML/PHP de Nextcloud
+      - nextcloud_html:/var/www/html
+    networks:
+      - nextcloud_internal
+    security_opt:
+      - no-new-privileges:true
+
+  # -- 3. REVERSE PROXY: Nginx ------------------------------
+  nginx:
+    image: nginx:alpine
+    container_name: nextcloud_proxy
+    restart: unless-stopped
+    depends_on:
+      - nextcloud
+    ports:
+      # Unicos puertos expuestos al host
+      - "192.168.100.40:80:80"
+      - "192.168.100.40:443:443"
+    volumes:
+      - /srv/nextcloud/nginx/nextcloud.conf:/etc/nginx/conf.d/nextcloud.conf:ro
+      - /srv/nextcloud/certs:/etc/nginx/certs:ro
+      - /srv/nextcloud/logs:/var/log/nginx
+    networks:
+      - nextcloud_internal
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# -- REDES ---------------------------------------------------
+networks:
+  nextcloud_internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+
+# -- VOLUMENES NOMBRADOS -------------------------------------
+volumes:
+  nextcloud_apps:
+    driver: local
+  nextcloud_html:
+    driver: local

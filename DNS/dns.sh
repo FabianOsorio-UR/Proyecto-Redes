@@ -211,7 +211,7 @@ www         IN  A       ${FILE_SERVER_IP}
 files       IN  A       ${FILE_SERVER_IP}
 
 ldap       IN  A       192.168.100.10 # para el LDAP
-phpldap    IN  A       192.168.100.20 # para el LDAP
+phpldap    IN  A       192.168.100.21 # para el LDAP
 EOF
 
 

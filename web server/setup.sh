@@ -1,26 +1,30 @@
 #!/bin/bash
-# setup.sh - Configura automáticamente Apache Docker en 172.16.50.10
+# setup.sh
 
-echo "Configurando IP 172.16.50.10 en interfaz loopback..."
-ip addr add 172.16.50.10/32 dev lo 2>/dev/null || echo "La IP ya estaba asignada"
+# Colores para que se vea bacano
+GREEN='\033[0;32m'
+NC='\033[0m'
 
-echo "Instalando mkcert..."
-apt update
-apt install -y libnss3-tools wget
-wget -q -O /usr/local/bin/mkcert https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
-chmod +x /usr/local/bin/mkcert
+echo -e "${GREEN}[1/4] Instalando dependencias de seguridad (mkcert)...${NC}"
+sudo apt update && sudo apt install -y libnss3-tools wget
+if [ ! -f /usr/local/bin/mkcert ]; then
+    sudo wget -q -O /usr/local/bin/mkcert https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
+    sudo chmod +x /usr/local/bin/mkcert
+fi
 
-echo "Instalando CA local..."
+echo -e "${GREEN}[2/4] Generando Certificados SSL Locales...${NC}"
 mkcert -install
-
-echo "Generando certificado para 172.16.50.10..."
 mkdir -p certs
+# Generamos el certificado para la IP de la DMZ
 mkcert 172.16.50.10
 mv 172.16.50.10.pem certs/server.crt
 mv 172.16.50.10-key.pem certs/server.key
 
-echo "Levantando contenedor Apache..."
+echo -e "${GREEN}[3/4] Limpiando contenedores previos...${NC}"
 docker-compose down 2>/dev/null
+
+echo -e "${GREEN}[4/4] Levantando Apache en la DMZ Pública...${NC}"
 docker-compose up -d
 
-echo "Accede a http://172.16.50.10"
+echo -e "${GREEN}✅ ¡TODO LISTO!${NC}"
+echo -e "🔗 Accede vía: https://172.16.50.10"

@@ -1,11 +1,11 @@
-# docker-compose.yml
-version: "3.8"
-
 services:
   apache:
     image: httpd:2.4
     container_name: apache
     restart: unless-stopped
+    networks:
+      firewall_dmz_pub_net:
+        ipv4_address: 172.16.50.10
     ports:
       - "443:443"
     read_only: true
@@ -16,21 +16,20 @@ services:
     cap_add:
       - NET_BIND_SERVICE
     volumes:
-      # Static content
       - ./html:/usr/local/apache2/htdocs/:ro
-      # Custom Apache configuration
       - ./httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
-      # Additional config files
       - ./conf.d:/usr/local/apache2/conf/extra/:ro
-      # SSL certificates
       - ./certs:/usr/local/apache2/certs/:ro
-      # Logs
       - apache_logs:/usr/local/apache2/logs
     healthcheck:
       test: ["CMD", "httpd", "-t"]
       interval: 30s
       timeout: 10s
       retries: 3
+
+networks:
+  firewall_dmz_pub_net:
+    external: true
 
 volumes:
   apache_logs:

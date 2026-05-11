@@ -30,14 +30,6 @@ services:
       - firewall-fw
     restart: always
 
-  web-server:
-    image: nginx:alpine
-    container_name: dmz-web-srv
-    networks:
-      dmz_pub_net:
-        ipv4_address: 172.16.50.10
-    restart: always
-
 networks:
   wan_net:
     driver: bridge

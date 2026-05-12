@@ -57,7 +57,7 @@ Para evitar colisiones de red y permitir que el Firewall actúe como Gateway leg
 | Servicio | IP | Zona | Descripción |
 | :--- | :--- | :--- | :--- |
 | **Web Server** | 172.16.50.10 | DMZ_Pub | Servidor de aplicaciones (nginx) |
-| **DNS Externo** | 172.16.50.20 | DMZ_Pub | Servidor de nombres autoritativo público |
+| **DNS Externo** | 172.16.50.10 | DMZ_Pub | Servidor de nombres autoritativo público |
 | **Mail Relay** | 172.16.50.30 | DMZ_Pub | Gestión de tráfico de correo saliente |
 
 ### Servidores DMZ Privada

@@ -1,59 +1,52 @@
 #!/bin/bash
 
-# Esperar a que la interfaz LAN (eth1) tenga IP asignada
+# --- LIMPIEZA DE EMERGENCIA ---
+rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 /root/.vnc/*.log /root/.vnc/*.pid 2>/dev/null
+
+# Esperar a que la interfaz eth1 aparezca Y tenga IP
 echo "Esperando interfaz LAN (eth1)..."
 MAX_WAIT=30
 WAIT=0
-while ! ip addr show eth1 | grep -q "inet 220.200.20"; do
+while ! ip addr show eth1 2>/dev/null | grep -q "inet 220.200.20"; do
     sleep 1
     WAIT=$((WAIT + 1))
     if [ $WAIT -ge $MAX_WAIT ]; then
-        echo "ERROR: eth1 no recibió IP LAN después de ${MAX_WAIT}s"
+        echo "ALERTA: eth1 no detectada, continuando con configuración básica..."
         break
     fi
 done
-echo "eth1 configurada correctamente"
 
-# Split routing con fwmark:
-# - Default route: firewall (eth1) para que todo tráfico salga por ahí
-# - Tráfico a redes Docker (172.17.0.0/16, 192.168.65.0/24, 220.200.20.0/24) → fwroute table (eth0, VNC)
-# - Resto del tráfico → main table (eth1, firewall)
-echo "Configurando fwmark routing..."
+# --- CONFIGURACIÓN DE ROUTING ---
+ip route del default 2>/dev/null || true
+ip route add default via 172.17.0.1 dev eth0
 
-# Eliminar default route de Docker
-ip route del default via 172.17.0.1 dev eth0 2>/dev/null || true
+if ip link show eth1 >/dev/null 2>&1; then
+    ip route add 220.200.20.0/24 dev eth1 2>/dev/null || true
+    ip route add 172.16.50.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
+    ip route add 192.168.100.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
+    ip route add 10.38.32.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
+fi
 
-# Default via firewall
-ip route add default via 220.200.20.2 dev eth1
+echo "nameserver 8.8.8.8" > /etc/resolv.conf
+# Silenciamos el error de flush que sale por no ser contenedor privilegiado
+ip route flush cache 2>/dev/null || true
 
-# Tabla fwroute para tráfico Docker/VNC
-grep -q fwroute /etc/iproute2/rt_tables 2>/dev/null || echo "100 fwroute" >> /etc/iproute2/rt_tables
-ip route add default via 172.17.0.1 dev eth0 table fwroute
-
-# Marcar paquetes Docker → usan tabla fwroute (para VNC)
-iptables -t mangle -A OUTPUT -d 172.17.0.0/16 -j MARK --set-mark 42
-iptables -t mangle -A OUTPUT -d 192.168.65.0/24 -j MARK --set-mark 42
-ip rule add fwmark 42 lookup fwroute priority 100
-
-# Rutas a otras redes
-ip route add 172.16.50.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
-ip route add 192.168.100.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
-ip route add 10.38.32.0/24 via 220.200.20.2 dev eth1 2>/dev/null || true
-
-echo "Routing configurado:"
-ip route show
-ip rule show
-
-# 1. Configurar contraseña de VNC (password: 'password')
+# --- ARRANQUE GRÁFICO ---
 mkdir -p ~/.vnc
 echo "password" | vncpasswd -f > ~/.vnc/passwd
 chmod 600 ~/.vnc/passwd
 
-# 2. Iniciar servidor X virtual y VNC
 export DISPLAY=:1
-Xvfb :1 -screen 0 1280x800x24 &
-sleep 2
-startxfce4 &
+# Iniciar DBUS
+dbus-launch --exit-with-session &
 
-# 3. Lanzar x11vnc en el puerto 5901
-x11vnc -display :1 -nopw -listen 0.0.0.0 -xkb -forever -rfbport 5901
+Xvfb :1 -screen 0 1280x800x24 &
+sleep 3
+startxfce4 &
+sleep 2
+x11vnc -display :1 -nopw -listen localhost -xkb -forever &
+
+# --- LANZAR noVNC (USANDO WEBSOCKIFY DIRECTAMENTE) ---
+echo "Lanzando noVNC en puerto 6080..."
+# Este comando mapea el puerto 6080 a la sesión VNC (5900) y sirve los archivos de noVNC
+websockify --web /usr/share/novnc/ 6080 localhost:5900

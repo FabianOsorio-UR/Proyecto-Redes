@@ -33,6 +33,7 @@ docker run -itd \
     --hostname PC1-kali \
     --cap-add NET_ADMIN \
     -p 5901:5901 \
+    -p 6080:6080 \
     pc1-kali-final
 
 docker network connect --ip 220.200.20.20 "$LAN_NET" PC1
@@ -53,8 +54,9 @@ docker network connect --ip 220.200.20.30 "$LAN_NET" PC2
 echo -e "${GREEN}Esperando configuración de routing...${NC}"
 sleep 10
 
+
 echo -e "${BLUE}------------------------------------------------${NC}"
 echo -e "${GREEN}¡Despliegue completado con éxito!${NC}"
-echo -e "${BLUE}PC1 (VNC):${NC} localhost:5901"
-echo -e "${BLUE}PC2 (Navegador):${NC} http://localhost:6081/vnc.html"
+echo -e "${BLUE}PC1 (Kali):${NC} http://localhost:6080/vnc.html"
+echo -e "${BLUE}PC2 (Ubuntu):${NC} http://localhost:6081/vnc.html"
 echo -e "${BLUE}------------------------------------------------${NC}"

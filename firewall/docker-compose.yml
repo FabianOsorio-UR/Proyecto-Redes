@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  firewall-fw:
+    build: .
+    container_name: fw-ubuntu
+    hostname: firewall
+    privileged: true
+    cap_add:
+      - NET_ADMIN
+    networks:
+      wan_net:
+        ipv4_address: 10.38.32.2
+      dmz_pub_net:
+        ipv4_address: 172.16.50.1
+      lan_net:
+        ipv4_address: 220.200.20.2
+      dmz_priv_net:
+        ipv4_address: 192.168.100.1
+    restart: always
+    tty: true
+
+  proxy:
+    build: ../proxy
+    container_name: web-proxy
+    networks:
+      lan_net:
+        ipv4_address: 220.200.20.10
+    depends_on:
+      - firewall-fw
+    restart: always
+
+networks:
+  wan_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.38.32.0/24
+
+  dmz_pub_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.16.50.0/24
+          gateway: 172.16.50.254
+
+  dmz_priv_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24
+          gateway: 192.168.100.254
+  
+  lan_net:
+    driver: bridge
+    name: lan_net
+    ipam:
+      config:
+        - subnet: 220.200.20.0/24
+          gateway: 220.200.20.254

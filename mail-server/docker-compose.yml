@@ -13,3 +13,4 @@ services:
 networks:
   DMZ_Priv:
     external: true
+    name: firewall_dmz_priv_net

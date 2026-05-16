@@ -11,6 +11,7 @@ services:
         ipv4_address: 192.168.100.40
 volumes:
   mail_data:
+
 networks:
   DMZ_Priv:
     external: true

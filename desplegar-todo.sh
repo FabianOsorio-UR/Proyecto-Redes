@@ -28,8 +28,27 @@ else
     echo -e "${RED}Error: No se encontró firewall/start-deploy.sh${NC}"
     exit 1
 fi
+# 2. Desplegar infraestructura de correo
+echo -e "${YELLOW}[2/4] Levantando Mail Server y Mail Relay...${NC}"
 
-# 2. Desplegar Estaciones de Trabajo (PC1 + PC2)
+if [ -f "mail-server/docker-compose.yml" ]; then
+    cd mail-server
+    docker compose up -d --build
+    cd ..
+else
+    echo -e "${RED}Error: No se encontró mail-server/docker-compose.yml${NC}"
+    exit 1
+fi
+
+if [ -f "mail-relay/docker-compose.yml" ]; then
+    cd mail-relay
+    docker compose up -d --build
+    cd ..
+else
+    echo -e "${RED}Error: No se encontró mail-relay/docker-compose.yml${NC}"
+    exit 1
+fi
+# 3. Desplegar Estaciones de Trabajo (PC1 + PC2)
 echo -e "${YELLOW}[2/3] Levantando PC1 y PC2...${NC}"
 if [ -f "PCs/desplegar.sh" ]; then
     cd PCs

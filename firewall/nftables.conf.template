@@ -90,7 +90,17 @@ table inet filter {
 
                 ct state established,related accept
                 ct state invalid drop
+		
+		# --- Correo interno controlado ---
 
+                # PCs de la LAN envian correo al Mail Relay
+                ip saddr $LAN_NET ip daddr $MAIL_RELAY tcp dport 25 accept
+
+                # Mail Relay entrega correos al Mail Server interno
+                ip saddr $MAIL_RELAY ip daddr $MAIL_SRV tcp dport 25 accept
+
+                # PCs de la LAN leen correo por IMAP desde el Mail Server
+                ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
                 # --- Bloqueo preventivo de ICMP Tunneling ---
                 iif $LAN_IF oif $WAN_IF ip saddr $PROXY tcp dport { 80, 443 } accept
     

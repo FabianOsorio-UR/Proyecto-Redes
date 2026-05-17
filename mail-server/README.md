@@ -4,6 +4,8 @@ Este componente implementa un servidor de correo interno usando **Postfix** y **
 
 Su función principal es recibir los correos entregados por el **Mail Relay** ubicado en la DMZ pública y almacenarlos en buzones locales para que los usuarios puedan consultarlos mediante IMAP.
 
+El Mail Server no se encarga de autenticar usuarios SMTP ni de validar spoofing de remitente. Esa función se realiza en el Mail Relay mediante SMTP Submission en el puerto 587/TCP y controles adicionales sobre SMTP 25/TCP para tráfico proveniente de WAN.
+
 Este servidor forma parte de una infraestructura segmentada con firewall central, donde el tráfico entre zonas está controlado bajo una política restrictiva.
 
 ---
@@ -19,10 +21,12 @@ Este servidor:
 - Almacena mensajes en buzones locales tipo Maildir.
 - Expone IMAP en el puerto `143/TCP` para lectura de correo.
 - Crea usuarios locales de prueba.
-- Recibe correo principalmente desde el Mail Relay `172.16.50.30`.
+- Recibe correo únicamente desde el Mail Relay `172.16.50.30`.
 - Guarda los buzones en un volumen Docker para que los correos sean persistentes.
+- No está pensado para recibir tráfico SMTP directamente desde la LAN.
 - No está pensado para recibir tráfico SMTP directamente desde la WAN.
 - No debe conectarse directamente a la DMZ pública, porque eso rompería la segmentación planteada.
+- No implementa SMTP Submission 587; ese servicio pertenece al Mail Relay.
 
 ---
 
@@ -41,7 +45,7 @@ Este servidor:
 | Gateway lógico | `192.168.100.1` |
 | Gateway Docker | `192.168.100.254` |
 | Dominio de correo | `empresa.local` |
-| Puerto SMTP | `25/TCP` |
+| Puerto SMTP interno | `25/TCP` |
 | Puerto IMAP | `143/TCP` |
 
 ---
@@ -53,22 +57,27 @@ El servidor interno participa principalmente en dos flujos:
 1. Recepción de correos desde el Mail Relay.
 2. Lectura de correos desde los PCs de los usuarios mediante IMAP.
 
-### 3.1 Recepción de correo
+---
+
+### 3.1 Envío interno desde LAN
+
+Los usuarios internos no envían correo directamente al Mail Server.
+
+El flujo correcto es:
 
 ```text
-WAN / LAN
+PC1 / PC2
+LAN
    |
-   v
-Firewall
-   |
+   | SMTP Submission autenticado
+   | TCP/587
    v
 Mail Relay
 172.16.50.30
 DMZ Pública
    |
-   v
-Firewall
-   |
+   | SMTP interno
+   | TCP/25
    v
 Mail Server
 192.168.100.40
@@ -78,51 +87,83 @@ DMZ Privada
 Buzón del usuario
 ```
 
-Ejemplo para `usuario1`:
+Esto significa:
 
 ```text
-Un correo dirigido a usuario1@empresa.local llega al Mail Relay.
-        |
-        v
-El Mail Relay reenvía el correo a 192.168.100.40:25.
-        |
-        v
-Postfix en el Mail Server acepta el mensaje.
-        |
-        v
-El mensaje se almacena en /home/usuario1/Maildir/new/.
+PC1 / PC2 -> Mail Relay:587 -> Mail Server:25
 ```
 
-Ejemplo para `usuario2`:
+Los PCs no deben usar:
 
 ```text
-Un correo dirigido a usuario2@empresa.local llega al Mail Relay.
-        |
-        v
-El Mail Relay reenvía el correo a 192.168.100.40:25.
-        |
-        v
-Postfix en el Mail Server acepta el mensaje.
-        |
-        v
-El mensaje se almacena en /home/usuario2/Maildir/new/.
+PC1 / PC2 -> Mail Server:25
 ```
 
-### 3.2 Lectura de correo desde PCs
+Ese flujo debe estar bloqueado por el firewall.
+
+---
+
+### 3.2 Recepción externa desde WAN
+
+Los correos externos llegan primero al Mail Relay por SMTP 25.
+
+El flujo correcto es:
+
+```text
+WAN
+   |
+   | SMTP público
+   | TCP/25
+   v
+Mail Relay
+172.16.50.30
+DMZ Pública
+   |
+   | SMTP interno
+   | TCP/25
+   v
+Mail Server
+192.168.100.40
+DMZ Privada
+   |
+   v
+Buzón del usuario
+```
+
+Esto significa:
+
+```text
+WAN -> Mail Relay:25 -> Mail Server:25
+```
+
+La WAN no debe poder entregar correo directamente al Mail Server:
+
+```text
+WAN -X-> Mail Server:25
+```
+
+---
+
+### 3.3 Lectura de correo desde PCs
+
+Los usuarios leen el correo directamente desde el `mail-server` usando IMAP.
 
 ```text
 PC1 / PC2
 LAN
    |
-   v
-Firewall
-   |
+   | IMAP
+   | TCP/143
    v
 Mail Server
-192.168.100.40:143
+192.168.100.40
 ```
 
-Los usuarios leen el correo directamente desde el `mail-server` usando IMAP.
+Flujo permitido:
+
+```text
+PC1 / PC2 -> Mail Server:143
+```
 
 ---
 
@@ -133,7 +174,7 @@ El Mail Server está ubicado en la DMZ privada porque almacena información sens
 La arquitectura separa funciones:
 
 ```text
-Mail Relay  -> Recepción y reenvío SMTP
+Mail Relay  -> Autenticación SMTP, control anti-spoofing, recepción externa y reenvío
 Mail Server -> Almacenamiento y lectura de buzones
 ```
 
@@ -143,22 +184,169 @@ Esto permite:
 - Mantener el servidor interno aislado en una zona privada.
 - Permitir que el firewall controle qué zonas pueden acceder al servidor.
 - Autorizar únicamente flujos necesarios.
-- Separar la recepción de correo del almacenamiento.
+- Separar la recepción y validación SMTP del almacenamiento.
+- Evitar que los PCs se salten el Mail Relay.
+- Evitar que la WAN entregue correos directamente al Mail Server.
 - Facilitar auditoría y diagnóstico por componente.
 
 Política esperada:
 
 | Flujo | Estado |
 |---|---|
-| WAN -> Mail Relay SMTP 25 | Permitido |
-| Mail Relay -> Mail Server SMTP 25 | Permitido |
-| LAN -> Mail Server IMAP 143 | Permitido |
-| LAN -> Mail Server SMTP 25 directo | No recomendado |
-| WAN -> Mail Server directo | Bloqueado |
+| LAN -> Mail Relay TCP/587 | Permitido |
+| LAN -> Mail Relay TCP/25 | Bloqueado |
+| WAN -> Mail Relay TCP/25 | Permitido |
+| Mail Relay -> Mail Server TCP/25 | Permitido |
+| LAN -> Mail Server TCP/143 | Permitido |
+| LAN -> Mail Server TCP/25 | Bloqueado |
+| WAN -> Mail Server TCP/25 | Bloqueado |
+| WAN -> Mail Server TCP/143 | Bloqueado |
 
 ---
 
-## 5. Estructura del componente
+## 5. Relación con SMTP 587 y controles del Mail Relay
+
+El Mail Server no expone SMTP 587.
+
+El puerto 587/TCP pertenece al Mail Relay y se usa para que los PCs internos envíen correo autenticado.
+
+Flujo interno de envío:
+
+```text
+PC1 / PC2 -> Mail Relay:587 -> Mail Server:25
+```
+
+El Mail Relay implementa:
+
+```text
+SMTP AUTH en 587
+SASL
+sender_login_maps
+reject_sender_login_mismatch
+```
+
+Esto evita que un usuario interno suplante a otro.
+
+Ejemplos:
+
+```text
+usuario1@empresa.local autenticado -> MAIL FROM:<usuario1@empresa.local> permitido
+usuario1@empresa.local autenticado -> MAIL FROM:<usuario2@empresa.local> rechazado
+
+usuario2@empresa.local autenticado -> MAIL FROM:<usuario2@empresa.local> permitido
+usuario2@empresa.local autenticado -> MAIL FROM:<usuario1@empresa.local> rechazado
+```
+
+El Mail Server solo recibe el resultado final:
+
+```text
+Mail Relay -> Mail Server:25
+```
+
+---
+
+## 6. Relación con WAN y protección anti-spoofing externo
+
+La WAN puede entregar correos al dominio interno únicamente a través del Mail Relay:
+
+```text
+WAN -> Mail Relay:25 -> Mail Server:25
+```
+
+El Mail Server no recibe conexiones directas desde WAN.
+
+Además, en el Mail Relay se implementó una protección para impedir que un host externo finja ser un usuario interno mediante SMTP 25.
+
+Ejemplo bloqueado en el relay:
+
+```text
+HELO atacante.com
+MAIL FROM:<usuario1@empresa.local>
+```
+
+Resultado esperado:
+
+```text
+554/553 No se aceptan remitentes internos por SMTP 25 sin autenticacion
+```
+
+Ejemplo permitido desde WAN:
+
+```text
+HELO externo.com
+MAIL FROM:<alguien@externo.com>
+RCPT TO:<usuario1@empresa.local>
+```
+
+El Mail Relay también evita funcionar como open relay.
+
+Ejemplo bloqueado:
+
+```text
+HELO atacante.com
+MAIL FROM:<atacante@externo.com>
+RCPT TO:<victima@gmail.com>
+```
+
+Resultado esperado:
+
+```text
+Relay access denied
+```
+
+El Mail Server no implementa directamente estos controles. Su protección depende de la segmentación y de que solo el Mail Relay pueda entregarle correo por SMTP 25.
+
+---
+
+## 7. Reglas de firewall relacionadas con Mail Server
+
+En `firewall/nftables.conf.template`, las reglas de correo relevantes son:
+
+```nft
+# --- Correo interno y externo controlado ---
+
+# PCs de la LAN envian correo autenticado al Mail Relay
+ip saddr $LAN_NET ip daddr $MAIL_RELAY tcp dport 587 accept
+
+# WAN puede entregar correo entrante al Mail Relay por SMTP publico
+ip saddr 10.38.32.0/24 ip daddr $MAIL_RELAY tcp dport 25 accept
+
+# Mail Relay entrega correos al Mail Server interno
+ip saddr $MAIL_RELAY ip daddr $MAIL_SRV tcp dport 25 accept
+
+# PCs de la LAN leen correo por IMAP desde el Mail Server
+ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
+```
+
+Estas reglas permiten:
+
+```text
+LAN -> Mail Relay:587
+WAN -> Mail Relay:25
+Mail Relay -> Mail Server:25
+LAN -> Mail Server:143
+```
+
+Y mantienen bloqueado:
+
+```text
+LAN -> Mail Relay:25
+LAN -> Mail Server:25
+WAN -> Mail Server:25
+WAN -> Mail Server:143
+```
+
+La regla más importante para este componente es:
+
+```nft
+ip saddr $MAIL_RELAY ip daddr $MAIL_SRV tcp dport 25 accept
+```
+
+Esto garantiza que el Mail Server solo reciba SMTP desde el Mail Relay.
+
+---
+
+## 8. Estructura del componente
 
 ```text
 mail-server/
@@ -184,7 +372,7 @@ mail-server/
 
 ---
 
-## 6. Dockerfile
+## 9. Dockerfile
 
 El contenedor se construye a partir de `debian:12`.
 
@@ -236,7 +424,7 @@ CMD /usr/local/bin/start.sh
 
 ---
 
-## 7. Configuración de Postfix
+## 10. Configuración de Postfix
 
 Archivo:
 
@@ -258,14 +446,16 @@ mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
 
 home_mailbox = Maildir/
 
-mynetworks = 127.0.0.0/8 10.38.32.0/24 172.16.50.0/24 192.168.100.0/24 220.200.20.0/24
+mynetworks = 127.0.0.0/8 172.16.50.30/32
 
 smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
 
 maillog_file = /var/log/mail.log
 ```
 
-### 7.1 `myhostname`
+---
+
+### 10.1 `myhostname`
 
 ```conf
 myhostname = mail-server.empresa.local
@@ -273,7 +463,9 @@ myhostname = mail-server.empresa.local
 
 Define el nombre completo del servidor.
 
-### 7.2 `mydomain`
+---
+
+### 10.2 `mydomain`
 
 ```conf
 mydomain = empresa.local
@@ -281,7 +473,9 @@ mydomain = empresa.local
 
 Define el dominio de correo usado en el laboratorio.
 
-### 7.3 `mydestination`
+---
+
+### 10.3 `mydestination`
 
 ```conf
 mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
@@ -291,7 +485,9 @@ Indica que este servidor sí debe aceptar y entregar localmente los correos diri
 
 Esto es una diferencia importante con el relay. El relay no guarda correos; el Mail Server sí.
 
-### 7.4 `home_mailbox`
+---
+
+### 10.4 `home_mailbox`
 
 ```conf
 home_mailbox = Maildir/
@@ -305,15 +501,28 @@ Ejemplo:
 /home/usuario1/Maildir/new/
 ```
 
-### 7.5 `mynetworks`
+---
+
+### 10.5 `mynetworks`
 
 ```conf
-mynetworks = 127.0.0.0/8 10.38.32.0/24 172.16.50.0/24 192.168.100.0/24 220.200.20.0/24
+mynetworks = 127.0.0.0/8 172.16.50.30/32
 ```
 
-Define redes consideradas confiables dentro del laboratorio.
+Define qué origen es considerado confiable para entrega SMTP.
 
-### 7.6 `smtpd_relay_restrictions`
+En esta arquitectura, el Mail Server solo debe confiar en:
+
+```text
+localhost
+Mail Relay: 172.16.50.30
+```
+
+No es recomendable confiar en toda la LAN ni en toda la WAN, porque el envío SMTP de usuarios debe pasar por el Mail Relay autenticado.
+
+---
+
+### 10.6 `smtpd_relay_restrictions`
 
 ```conf
 smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
@@ -321,9 +530,11 @@ smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
 
 Permite tráfico desde redes confiables y rechaza destinos no autorizados.
 
+En este caso, la red confiable relevante es el Mail Relay.
+
 ---
 
-## 8. Configuración de Dovecot
+## 11. Configuración de Dovecot
 
 Archivo:
 
@@ -359,7 +570,9 @@ service imap-login {
 }
 ```
 
-### 8.1 `protocols`
+---
+
+### 11.1 `protocols`
 
 ```conf
 protocols = imap
@@ -367,7 +580,9 @@ protocols = imap
 
 Activa el protocolo IMAP.
 
-### 8.2 `listen`
+---
+
+### 11.2 `listen`
 
 ```conf
 listen = *
@@ -375,7 +590,9 @@ listen = *
 
 Permite escuchar en todas las interfaces del contenedor.
 
-### 8.3 `mail_location`
+---
+
+### 11.3 `mail_location`
 
 ```conf
 mail_location = maildir:~/Maildir
@@ -383,7 +600,9 @@ mail_location = maildir:~/Maildir
 
 Le dice a Dovecot dónde están los correos de cada usuario.
 
-### 8.4 `ssl = no`
+---
+
+### 11.4 `ssl = no`
 
 ```conf
 ssl = no
@@ -393,7 +612,9 @@ Desactiva TLS para simplificar el laboratorio.
 
 En un entorno real, esto no sería recomendable. Para producción debería usarse IMAPS en el puerto `993`.
 
-### 8.5 `passdb` y `userdb`
+---
+
+### 11.5 `passdb` y `userdb`
 
 ```conf
 passdb {
@@ -409,7 +630,7 @@ Dovecot usa usuarios del sistema Linux para autenticación.
 
 ---
 
-## 9. Usuarios y buzones
+## 12. Usuarios y buzones
 
 El servidor crea dos usuarios de prueba:
 
@@ -447,7 +668,7 @@ Cuando llega un correo nuevo, debe aparecer en:
 
 ---
 
-## 10. Persistencia de correos
+## 13. Persistencia de correos
 
 Los correos quedan guardados en los buzones Maildir de cada usuario:
 
@@ -475,7 +696,7 @@ porque `-v` elimina los volúmenes y borra los correos almacenados.
 
 ---
 
-## 11. Script de arranque
+## 14. Script de arranque
 
 Archivo:
 
@@ -518,7 +739,7 @@ tail -f /var/log/mail.log
 
 ---
 
-## 12. ¿Por qué se agregan rutas manualmente?
+## 15. ¿Por qué se agregan rutas manualmente?
 
 Docker usa su propio gateway en la red DMZ privada:
 
@@ -542,7 +763,7 @@ Por eso el contenedor agrega rutas explícitas para enviar tráfico a otras rede
 
 ---
 
-## 13. Docker Compose
+## 16. Docker Compose
 
 Archivo:
 
@@ -578,7 +799,7 @@ networks:
 
 ---
 
-## 14. Explicación del Docker Compose
+## 17. Explicación del Docker Compose
 
 ### `build: .`
 
@@ -648,7 +869,7 @@ Indica el nombre real de la red Docker creada por el stack del firewall.
 
 ---
 
-## 15. Dependencias externas
+## 18. Dependencias externas
 
 Este componente requiere que exista la red Docker:
 
@@ -672,15 +893,17 @@ El servidor depende de que el firewall permita:
 | Mail Relay -> Mail Server | TCP/25 |
 | LAN -> Mail Server | TCP/143 |
 
-Opcionalmente, para correo saliente:
+Y que bloquee:
 
-| Flujo | Puerto |
+| Flujo | Estado esperado |
 |---|---|
-| Mail Server -> Mail Relay | TCP/25 |
+| LAN -> Mail Server TCP/25 | Bloqueado |
+| WAN -> Mail Server TCP/25 | Bloqueado |
+| WAN -> Mail Server TCP/143 | Bloqueado |
 
 ---
 
-## 16. Construcción y ejecución
+## 19. Construcción y ejecución
 
 Desde la carpeta `mail-server/`:
 
@@ -707,21 +930,21 @@ docker exec -it mail-server bash
 cat /var/log/mail.log
 ```
 
-También puede levantarse junto con toda la infraestructuea del proyecto:
+También puede levantarse junto con toda la infraestructura del proyecto desde la raíz:
 
 ```bash
-./desplegar-todo.sh
+./desplegartodo.sh
 ```
 
-Para detener la infraestructura de correo:
+Para detener la infraestructura:
 
 ```bash
-./stop-lab.sh
+./detener-lab.sh
 ```
 
 ---
 
-## 17. Pruebas de conectividad
+## 20. Pruebas de conectividad
 
 ### Ver rutas del contenedor
 
@@ -738,6 +961,8 @@ Se espera ver rutas similares a:
 10.38.32.0/24 via 192.168.100.1
 ```
 
+---
+
 ### Ver servicios
 
 ```bash
@@ -747,6 +972,8 @@ docker exec -it mail-server bash
 service dovecot status
 ```
 
+---
+
 ### Ver usuarios
 
 ```bash
@@ -755,6 +982,8 @@ id usuario1
 docker exec -it mail-server bash
 id usuario2
 ```
+
+---
 
 ### Ver buzones
 
@@ -767,9 +996,113 @@ ls -R /home/usuario2/Maildir
 
 ---
 
-## 18. Prueba SMTP directa al servidor
+## 21. Pruebas de firewall relacionadas con Mail Server
 
-Esta prueba verifica que Postfix recibe correo y lo almacena.
+### 21.1 Mail Relay hacia Mail Server por SMTP 25 debe funcionar
+
+```bash
+docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
+```
+
+Resultado esperado:
+
+```text
+OK
+```
+
+---
+
+### 21.2 PCs hacia Mail Server por IMAP 143 debe funcionar
+
+Desde PC1:
+
+```bash
+docker exec -it PC1 bash -c "timeout 5 nc -vz 192.168.100.40 143"
+```
+
+Desde PC2:
+
+```bash
+docker exec -it PC2 bash -c "timeout 5 nc -vz 192.168.100.40 143"
+```
+
+Resultado esperado:
+
+```text
+succeeded
+```
+
+---
+
+### 21.3 PCs hacia Mail Server por SMTP 25 debe fallar
+
+Desde PC1:
+
+```bash
+docker exec -it PC1 bash -c "timeout 5 nc -vz 192.168.100.40 25"
+```
+
+Desde PC2:
+
+```bash
+docker exec -it PC2 bash -c "timeout 5 nc -vz 192.168.100.40 25"
+```
+
+Resultado esperado:
+
+```text
+timeout / failed
+```
+
+Esta prueba demuestra que los PCs no pueden saltarse el Mail Relay.
+
+---
+
+### 21.4 WAN no debe alcanzar directamente al Mail Server por SMTP 25
+
+Primero levantar el contenedor temporal de prueba WAN:
+
+```bash
+./tests/test-wan-mail.sh
+```
+
+Dentro de `wan-test`:
+
+```bash
+nc -vz 192.168.100.40 25
+```
+
+Resultado esperado:
+
+```text
+timeout / failed
+```
+
+Esta prueba confirma que la WAN no puede entregar correos directamente al Mail Server interno.
+
+---
+
+### 21.5 WAN no debe alcanzar directamente al Mail Server por IMAP 143
+
+Dentro de `wan-test`:
+
+```bash
+nc -vz 192.168.100.40 143
+```
+
+Resultado esperado:
+
+```text
+timeout / failed
+```
+
+Esta prueba confirma que la WAN no puede leer buzones internos.
+
+---
+
+## 22. Prueba SMTP local directa al servidor
+
+Esta prueba solo verifica que Postfix dentro del Mail Server puede recibir y almacenar correo localmente. No representa el flujo normal de la arquitectura.
 
 Desde dentro del contenedor:
 
@@ -785,9 +1118,9 @@ HELO test.local
 MAIL FROM:<test@empresa.local>
 RCPT TO:<usuario1@empresa.local>
 DATA
-Subject: Prueba directa al Mail Server
+Subject: Prueba directa local al Mail Server
 
-Este correo fue entregado directamente al servidor interno.
+Este correo fue entregado localmente dentro del servidor interno.
 .
 QUIT
 ```
@@ -808,7 +1141,7 @@ cat /home/usuario1/Maildir/new/*
 
 ---
 
-## 19. Prueba desde el Mail Relay
+## 23. Prueba desde el Mail Relay
 
 Desde el contenedor `mail-relay`:
 
@@ -855,7 +1188,84 @@ find /home/usuario2/Maildir -type f
 
 ---
 
-## 20. Ver correos almacenados
+## 24. Pruebas de entrega final desde LAN y WAN
+
+### 24.1 Correo válido desde LAN por 587
+
+Desde PC1 se envía un correo autenticado a `usuario2`:
+
+```text
+PC1 -> Mail Relay:587 -> Mail Server:25 -> usuario2 Maildir
+```
+
+Desde PC2 se envía un correo autenticado a `usuario1`:
+
+```text
+PC2 -> Mail Relay:587 -> Mail Server:25 -> usuario1 Maildir
+```
+
+Estos envíos deben pasar porque los usuarios se autentican en el Mail Relay y usan su remitente correcto.
+
+---
+
+### 24.2 Correo externo válido desde WAN
+
+Desde el contenedor `wan-test`:
+
+```text
+WAN -> Mail Relay:25 -> Mail Server:25 -> usuario1 Maildir
+```
+
+Ejemplo:
+
+```text
+HELO externo.com
+MAIL FROM:<alguien@externo.com>
+RCPT TO:<usuario1@empresa.local>
+DATA
+Subject: Prueba WAN valida
+
+Correo externo hacia usuario interno.
+.
+QUIT
+```
+
+Este correo debe llegar al Mail Server porque es correo externo dirigido a un usuario interno.
+
+---
+
+### 24.3 Spoofing desde WAN debe bloquearse en el relay
+
+Desde el contenedor `wan-test`:
+
+```text
+HELO atacante.com
+MAIL FROM:<usuario1@empresa.local>
+```
+
+Debe ser rechazado por el Mail Relay.
+
+El Mail Server no debe recibir este mensaje.
+
+---
+
+### 24.4 Open relay debe bloquearse en el relay
+
+Desde el contenedor `wan-test`:
+
+```text
+HELO atacante.com
+MAIL FROM:<atacante@externo.com>
+RCPT TO:<victima@gmail.com>
+```
+
+Debe ser rechazado por el Mail Relay.
+
+El Mail Server no debe recibir este mensaje.
+
+---
+
+## 25. Ver correos almacenados
 
 Listar todos los correos:
 
@@ -891,7 +1301,7 @@ grep -R "^Subject:" /home/usuario1/Maildir /home/usuario2/Maildir
 
 ---
 
-## 21. Prueba de persistencia
+## 26. Prueba de persistencia
 
 Esta prueba verifica que los correos no se pierden después de detener y volver a levantar el contenedor.
 
@@ -938,7 +1348,7 @@ porque elimina el volumen y borra los correos.
 
 ---
 
-## 22. Prueba IMAP desde PC
+## 27. Prueba IMAP desde PC
 
 Desde un PC contenerizado de la LAN:
 
@@ -957,11 +1367,29 @@ Prueba de autenticación manual para `usuario1`:
 ```text
 a login usuario1 1234
 b select INBOX
-c fetch 1:* body[]
+c fetch 1:* envelope
 d logout
 ```
 
 Prueba de autenticación manual para `usuario2`:
+
+```text
+a login usuario2 1234
+b select INBOX
+c fetch 1:* envelope
+d logout
+```
+
+Para leer el cuerpo completo:
+
+```text
+a login usuario1 1234
+b select INBOX
+c fetch 1:* body[]
+d logout
+```
+
+o:
 
 ```text
 a login usuario2 1234
@@ -972,7 +1400,42 @@ d logout
 
 ---
 
-## 23. Troubleshooting
+## 28. Script de prueba WAN
+
+Para simular un host externo en la WAN se agregó el script:
+
+```text
+tests/test-wan-mail.sh
+```
+
+Este script crea un contenedor temporal conectado a la red `firewall_wan_net`, instala herramientas de red y agrega una ruta hacia la DMZ pública mediante el firewall.
+
+Ejecución desde la raíz del proyecto:
+
+```bash
+./tests/test-wan-mail.sh
+```
+
+El contenedor temporal usa:
+
+```text
+Red WAN Docker: firewall_wan_net
+IP esperada: 10.38.32.x
+Firewall WAN: 10.38.32.2
+Ruta agregada: 172.16.50.0/24 via 10.38.32.2
+```
+
+Esto permite probar el flujo:
+
+```text
+WAN test container -> Firewall -> Mail Relay:25
+```
+
+Y también confirmar que la WAN no alcanza directamente al Mail Server.
+
+---
+
+## 29. Troubleshooting
 
 ### Error: red externa no encontrada
 
@@ -990,6 +1453,8 @@ docker network ls
 
 La red debe existir antes de levantar el `mail-server`. Normalmente la crea el stack del firewall.
 
+---
+
 ### Error: no se puede agregar ruta
 
 Verificar que el compose tenga:
@@ -998,6 +1463,8 @@ Verificar que el compose tenga:
 cap_add:
   - NET_ADMIN
 ```
+
+---
 
 ### No se reciben correos desde el relay
 
@@ -1022,9 +1489,10 @@ telnet 192.168.100.40 25
 También puede probarse con:
 
 ```bash
-docker exec -it mail-relay bash
-nc -vz 192.168.100.40 25
+docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
 ```
+
+---
 
 ### Dovecot no responde
 
@@ -1041,6 +1509,15 @@ Revisar puerto:
 docker exec -it mail-server bash
 netstat -tulpn
 ```
+
+o:
+
+```bash
+docker exec -it mail-server bash
+ss -tlnp
+```
+
+---
 
 ### Usuario no puede iniciar sesión IMAP
 
@@ -1062,6 +1539,8 @@ docker exec -it mail-server bash
 echo "usuario2:1234" | chpasswd
 ```
 
+---
+
 ### Buzón vacío
 
 Revisar si hay archivos en:
@@ -1079,6 +1558,8 @@ Revisar logs:
 docker exec -it mail-server bash
 cat /var/log/mail.log
 ```
+
+---
 
 ### Los correos no persisten
 
@@ -1110,7 +1591,7 @@ porque elimina el volumen.
 
 ---
 
-## 24. Comandos útiles
+## 30. Comandos útiles
 
 Entrar al contenedor:
 
@@ -1127,6 +1608,7 @@ docker restart mail-server
 Reconstruir:
 
 ```bash
+cd mail-server
 docker compose down
 docker compose up -d --build
 ```
@@ -1159,6 +1641,13 @@ docker exec -it mail-server bash
 netstat -tulpn
 ```
 
+o:
+
+```bash
+docker exec -it mail-server bash
+ss -tlnp
+```
+
 Ver logs:
 
 ```bash
@@ -1168,7 +1657,7 @@ tail -n 80 /var/log/mail.log
 
 ---
 
-## 25. Integración con el proyecto general
+## 31. Integración con el proyecto general
 
 Este contenedor está diseñado para integrarse con el stack principal del proyecto de redes.
 
@@ -1183,9 +1672,21 @@ Requiere:
 
 No debe conectarse directamente a la DMZ pública, porque eso rompería la segmentación de red.
 
+El despliegue global se realiza desde la raíz del proyecto:
+
+```bash
+./desplegartodo.sh
+```
+
+La detención global se realiza con:
+
+```bash
+./detener-lab.sh
+```
+
 ---
 
-## 26. Estado validado
+## 32. Estado validado
 
 Durante las pruebas se confirmó:
 
@@ -1195,9 +1696,46 @@ Durante las pruebas se confirmó:
 [OK] Dovecot escucha en el puerto 143.
 [OK] El servidor tiene IP 192.168.100.40.
 [OK] El servidor enruta hacia otras redes vía 192.168.100.1.
-[OK] El Mail Relay alcanza al Mail Server por SMTP.
-[OK] Se pueden enviar correos a usuario1@empresa.local.
-[OK] Se pueden enviar correos a usuario2@empresa.local.
+[OK] El Mail Relay alcanza al Mail Server por SMTP 25.
+[OK] PC1 puede leer correo mediante IMAP 143.
+[OK] PC2 puede leer correo mediante IMAP 143.
+[OK] PC1 no puede enviar directamente al Mail Server por SMTP 25.
+[OK] PC2 no puede enviar directamente al Mail Server por SMTP 25.
+[OK] La WAN no puede entregar directamente al Mail Server por SMTP 25.
+[OK] La WAN no puede acceder directamente al Mail Server por IMAP 143.
+[OK] Los correos enviados correctamente por SMTP 587 llegan al Mail Server.
+[OK] Los correos externos válidos recibidos por WAN en el Mail Relay llegan al Mail Server.
+[OK] Los intentos de spoofing desde WAN son bloqueados en el Mail Relay.
+[OK] Los intentos de open relay desde WAN son bloqueados en el Mail Relay.
 [OK] Los correos se guardan en /home/usuario/Maildir/new/.
 [OK] Los correos persisten después de detener y volver a levantar el contenedor.
+[OK] Los correos pueden consultarse desde los PCs mediante IMAP.
 ```
+
+---
+
+## 33. Resumen de seguridad del Mail Server
+
+El Mail Server queda protegido en la DMZ privada. No autentica usuarios SMTP ni recibe tráfico SMTP directo desde LAN o WAN.
+
+La política final es:
+
+```text
+Mail Relay -> Mail Server:25 permitido
+PCs -> Mail Server:143 permitido
+PCs -> Mail Server:25 bloqueado
+WAN -> Mail Server:25 bloqueado
+WAN -> Mail Server:143 bloqueado
+```
+
+El Mail Relay concentra la seguridad del envío y recepción:
+
+```text
+SMTP 587 autenticado
+anti-spoofing de usuarios internos
+bloqueo de remitentes @empresa.local desde WAN
+protección contra open relay
+reenvío controlado hacia Mail Server
+```
+
+El Mail Server se encarga únicamente de recibir correo desde el relay, almacenar los mensajes en Maildir y permitir lectura mediante IMAP.

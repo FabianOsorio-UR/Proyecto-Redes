@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y \
     telnet \
     procps \
     rsyslog \
+    sasl2-bin \
     iproute2 \
     && apt-get clean
 
@@ -20,6 +21,6 @@ COPY scripts/start.sh /usr/local/bin/start.sh
 
 RUN postmap /etc/postfix/transport && chmod +x /usr/local/bin/start.sh
 
-EXPOSE 25
+EXPOSE 25 587
 
 CMD /usr/local/bin/start.sh

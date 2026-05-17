@@ -94,7 +94,7 @@ table inet filter {
 		# --- Correo interno controlado ---
 
                 # PCs de la LAN envian correo al Mail Relay
-                ip saddr $LAN_NET ip daddr $MAIL_RELAY tcp dport 25 accept
+                ip saddr $LAN_NET ip daddr $MAIL_RELAY tcp dport 587  accept
 
                 # Mail Relay entrega correos al Mail Server interno
                 ip saddr $MAIL_RELAY ip daddr $MAIL_SRV tcp dport 25 accept

@@ -55,6 +55,35 @@ postconf -P "submission/inet/smtpd_recipient_restrictions=permit_sasl_authentica
 postconf -P "submission/inet/smtpd_delay_reject=no"
 postconf -P "submission/inet/smtpd_tls_security_level=none"
 
+# Bloqueo de spoofing del dominio interno desde SMTP 25 sin autenticacion
+cat > /etc/postfix/reject_internal_senders.regexp <<'EOF'
+/^.*@empresa\.local$/ REJECT No se aceptan remitentes internos por SMTP 25 sin autenticacion
+EOF
+
+# El relay no debe confiar en LAN ni WAN para SMTP 25
+postconf -e 'mynetworks = 127.0.0.0/8'
+
+# Evita open relay: solo permite destinos autorizados o usuarios autenticados
+postconf -e 'smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination'
+
+# Reglas globales para SMTP 25:
+# - bloquea remitentes @empresa.local sin autenticacion
+# - rechaza remitentes mal formados
+# - rechaza dominios de remitente desconocidos
+postconf -e 'smtpd_sender_restrictions = check_sender_access regexp:/etc/postfix/reject_internal_senders.regexp,reject_non_fqdn_sender,reject_unknown_sender_domain'
+postconf -e 'smtpd_recipient_restrictions = reject_unauth_destination'
+postconf -e 'smtpd_delay_reject = no'
+
+# Reglas especificas para SMTP Submission 587:
+# - exige autenticacion
+# - valida que el usuario autenticado coincida con el MAIL FROM
+# - permite enviar solo si esta autenticado
+postconf -P 'submission/inet/smtpd_sasl_auth_enable=yes'
+postconf -P 'submission/inet/smtpd_sender_login_maps=hash:/etc/postfix/sender_login_maps'
+postconf -P 'submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch'
+postconf -P 'submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject'
+postconf -P 'submission/inet/smtpd_delay_reject=no'
+
 
 service rsyslog start
 service postfix start

@@ -32,7 +32,24 @@ RUN curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/conf
     chmod 755 msfinstall && \
     ./msfinstall && \
     rm msfinstall
+# herramientas correo
 
+RUN apt-get update && apt-get install -y \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    telnet \
+    netcat-openbsd \
+    curl \
+    wget \
+    dnsutils \
+    mutt \
+    mailutils \
+    thunderbird \
+    firefox-esr \
+    && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética
 RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;32m\])-[\[\e[0m\]\w\[\e[0;32m\]]\n\[\e[0;32m\]└─\[\e[1;34m\]# \[\e[0m\]"' >> ~/.bashrc
 

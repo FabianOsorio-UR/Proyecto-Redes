@@ -25,7 +25,7 @@ RUN apt-get update && apt-get install -y \
     iproute2 \
     iptables \
     && apt-get clean
-
+	
 # 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)
 RUN apt-get update && apt-get install -y \
     firefox-esr \
@@ -36,6 +36,24 @@ RUN apt-get update && apt-get install -y \
     netcat-traditional \
     && apt-get clean
 
+# herramientas correo
+
+RUN apt-get update && apt-get install -y \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    telnet \
+    netcat-openbsd \
+    curl \
+    wget \
+    dnsutils \
+    mutt \
+    mailutils \
+    thunderbird \
+    firefox-esr \
+    && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética (Prompt estilo Kali)
 RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
 

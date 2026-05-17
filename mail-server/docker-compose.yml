@@ -6,9 +6,12 @@ services:
     domainname: empresa.local
     cap_add:
       - NET_ADMIN
+    volumes:
+      - mail_data:/home
     networks:
       DMZ_Priv:
         ipv4_address: 192.168.100.40
+
 volumes:
   mail_data:
 

@@ -586,16 +586,16 @@ docker exec -it mail-relay bash
 cat /var/log/mail.log
 ```
 
-También puede levantarse junto con el mail-server desde la raíz del proyecto:
+También puede levantarse junto con toda la infraesctura  desde la raíz del proyecto:
 
 ```bash
-./start-mail-infra.sh
+./desplegar-todo.sh
 ```
 
-Para detener la infraestructura de correo:
+Para detener la infraestructura  correo:
 
 ```bash
-./stop-mail-infra.sh
+./stop-lab.sh
 ```
 
 ---

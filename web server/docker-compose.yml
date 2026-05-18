@@ -1,7 +1,8 @@
 services:
   apache:
-    image: httpd:2.4
+    image: httpd:2.4.64@sha256:2e98f8d23e2adc14b9e0364f27c2edf8dd7b5660b1c70eff1bf46bc3a5f48f8b
     container_name: apache
+    user: "www-data"
     restart: unless-stopped
     networks:
       firewall_dmz_pub_net:
@@ -9,6 +10,8 @@ services:
     ports:
       - "443:443"
     read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=64m
     security_opt:
       - no-new-privileges:true
     cap_drop:

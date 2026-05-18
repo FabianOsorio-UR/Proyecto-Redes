@@ -1,14 +1,18 @@
 #!/bin/bash
 # setup.sh
+set -euo pipefail
 
 # Colores para que se vea bacano
 GREEN='\033[0;32m'
 NC='\033[0m'
 
+command -v docker >/dev/null 2>&1 || { echo "Docker no está instalado. Instala Docker antes de continuar."; exit 1; }
+command -v docker-compose >/dev/null 2>&1 || { echo "docker-compose no está instalado. Instala docker-compose antes de continuar."; exit 1; }
+
 echo -e "${GREEN}[1/4] Instalando dependencias de seguridad (mkcert)...${NC}"
 sudo apt update && sudo apt install -y libnss3-tools wget
 if [ ! -f /usr/local/bin/mkcert ]; then
-    sudo wget -q -O /usr/local/bin/mkcert https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
+    sudo wget --https-only -q -O /usr/local/bin/mkcert https://github.com/FiloSottile/mkcert/releases/download/v1.4.4/mkcert-v1.4.4-linux-amd64
     sudo chmod +x /usr/local/bin/mkcert
 fi
 
@@ -21,7 +25,7 @@ mv 172.16.50.10.pem certs/server.crt
 mv 172.16.50.10-key.pem certs/server.key
 
 echo -e "${GREEN}[3/4] Limpiando contenedores previos...${NC}"
-docker-compose down 2>/dev/null
+docker-compose down 2>/dev/null || true
 
 echo -e "${GREEN}[4/4] Levantando Apache en la DMZ Pública...${NC}"
 docker-compose up -d

@@ -52,5 +52,83 @@ echo "Firewall configurado y activo."
 echo "Rutas actuales:"
 ip route show
 
-# Mantener el contenedor encendido
-tail -f /dev/null
+# ── SURICATA IDS ─────────────────────────────────────────────────────────────
+echo ""
+echo "Iniciando Suricata IDS..."
+ 
+# FIX 1: Eliminar pid viejo si existe (queda de reinicios anteriores)
+rm -f /var/run/suricata.pid
+ 
+# FIX 2: Crear directorio y archivo de log para que tail no falle
+mkdir -p /var/log/suricata
+touch /var/log/suricata/fast.log
+
+cat /etc/suricata/rules/*.rules > /etc/suricata/rules/suricata.rules
+cat /etc/snort/rules/*.rules >> /etc/suricata/rules/suricata.rules
+echo "Reglas cargadas: $(wc -l < /etc/suricata/rules/suricata.rules) líneas"
+ 
+# FIX 3: Parchear el suricata.yaml que viene instalado con las interfaces
+# detectadas dinamicamente. No usamos template propio, editamos el de Suricata.
+SURICATA_YAML=/etc/suricata/suricata.yaml
+ 
+# Reemplazar la seccion af-packet con nuestras 4 interfaces
+python3 - <<EOF
+import re
+ 
+with open("$SURICATA_YAML", "r") as f:
+    content = f.read()
+ 
+af_packet_block = """af-packet:
+  - interface: $WAN_IF
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+  - interface: $DMZ_PUB_IF
+    cluster-id: 98
+    cluster-type: cluster_flow
+    defrag: yes
+  - interface: $LAN_IF
+    cluster-id: 97
+    cluster-type: cluster_flow
+    defrag: yes
+  - interface: $DMZ_PRIV_IF
+    cluster-id: 96
+    cluster-type: cluster_flow
+    defrag: yes
+"""
+ 
+# Reemplazar bloque af-packet existente
+content = re.sub(r'af-packet:.*?(?=\n[a-z])', af_packet_block, content, flags=re.DOTALL)
+ 
+with open("$SURICATA_YAML", "w") as f:
+    f.write(content)
+ 
+print("suricata.yaml actualizado con interfaces: $WAN_IF, $DMZ_PUB_IF, $LAN_IF, $DMZ_PRIV_IF")
+EOF
+ 
+# Arrancar Suricata en modo daemon monitoreando las 4 interfaces
+suricata \
+    -c $SURICATA_YAML \
+    --af-packet=$WAN_IF \
+    --af-packet=$DMZ_PUB_IF \
+    --af-packet=$LAN_IF \
+    --af-packet=$DMZ_PRIV_IF \
+    -D \
+    --pidfile /var/run/suricata.pid 2>&1
+ 
+# Esperar a que Suricata arranque y cree sus logs
+sleep 3
+ 
+echo "Suricata IDS activo en: $WAN_IF | $DMZ_PUB_IF | $LAN_IF | $DMZ_PRIV_IF"
+echo ""
+echo "======================================================"
+echo "  SERVICIOS ACTIVOS"
+echo "  [*] nftables  — Firewall"
+echo "  [*] Suricata  — IDS"
+echo ""
+echo "  Ver alertas:"
+echo "  docker exec fw-ubuntu tail -f /var/log/suricata/fast.log"
+echo "======================================================"
+ 
+# Mantener el contenedor encendido mostrando alertas en tiempo real
+tail -f /var/log/suricata/fast.log

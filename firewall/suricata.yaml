@@ -1,0 +1,239 @@
+%YAML 1.1
+---
+# ============================================================================
+# SURICATA.YAML — Configuración del IDS
+# Monitorea las 4 interfaces del firewall simultáneamente.
+# Modo: AF_PACKET (pasivo, solo detecta, no bloquea)
+# ============================================================================
+
+vars:
+  address-groups:
+    HOME_NET: "[192.168.110.0/24, 172.16.50.0/24, 192.168.101.0/24]"
+    EXTERNAL_NET: "!$HOME_NET"
+
+    # Servidores HTTP dentro de la red (para reglas de detección de ataques web)
+    HTTP_SERVERS: "172.16.50.10"
+
+    # Servidores SMTP (para detectar spam y ataques de correo)
+    SMTP_SERVERS: "[172.16.50.30, 192.168.101.50]"
+
+    # Servidores DNS (para detectar ataques de amplificación DNS)
+    DNS_SERVERS: "[172.16.50.20, 192.168.101.20]"
+
+    # Servidores LDAP (para detectar intentos de acceso no autorizado)
+    DNP3_SERVER: "192.168.101.10"
+
+  port-groups:
+    HTTP_PORTS: "80"
+    HTTPS_PORTS: "443"
+    SMTP_PORTS: "25"
+    DNS_PORTS: "53"
+    LDAP_PORTS: "389"
+    SSH_PORTS: "22"
+
+
+# ============================================================================
+# MODO DE CAPTURA — AF_PACKET
+# AF_PACKET captura paquetes directamente de las interfaces de red.
+# ============================================================================
+af-packet:
+  # Interfaz WAN — monitorea tráfico entrante de internet
+  - interface: eth3
+    cluster-id: 99
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+  # Interfaz DMZ_Public — monitorea tráfico hacia/desde servidores públicos
+  - interface: eth2
+    cluster-id: 98
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+  # Interfaz LAN — monitorea tráfico de los usuarios internos
+  - interface: eth0
+    cluster-id: 97
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+  # Interfaz DMZ_Private — monitorea tráfico de servidores internos
+  - interface: eth1
+    cluster-id: 96
+    cluster-type: cluster_flow
+    defrag: yes
+    use-mmap: yes
+    tpacket-v3: yes
+
+
+# ============================================================================
+# DETECCIÓN — Motor de reglas
+# ============================================================================
+detect:
+  profile: medium
+  custom-values:
+    toclient-groups: 3
+    toserver-groups: 25
+  sgh-mpm-context: auto
+  inspection-recursion-limit: 3000
+
+
+# ============================================================================
+# ARCHIVOS DE REGLAS
+# ============================================================================
+rule-files:
+  - suricata.rules    # Archivo principal generado por suricata-update
+
+# Directorios donde buscar reglas
+default-rule-path: /var/lib/suricata/rules
+
+
+# ============================================================================
+# CLASIFICACIÓN DE ALERTAS
+# ============================================================================
+classification-file: /etc/suricata/classification.config
+reference-config-file: /etc/suricata/reference.config
+
+
+# ============================================================================
+# OUTPUTS — Formato y destino de los logs y alertas
+# ============================================================================
+outputs:
+  # EVE JSON — Formato principal, genera un archivo JSON con todos los eventos.
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: /var/log/suricata/eve.json
+      # Tipos de eventos a registrar
+      types:
+        - alert:           # Alertas de intrusión detectadas
+            payload: yes         # Incluir payload del paquete en la alerta
+            payload-buffer-size: 4kb
+            http-body: yes       # Incluir body HTTP cuando aplique
+            http-body-printable: yes
+            metadata: yes
+            tagged-packets: yes
+        - http:            # Todo el tráfico HTTP (útil para detectar ataques web)
+            extended: yes
+        - dns              # Consultas y respuestas DNS
+        - tls:             # Tráfico TLS/HTTPS
+            session-fields: all
+        - smtp             # Tráfico SMTP (correo)
+        - ssh              # Intentos de conexión SSH
+        - flow             # Información de flujos de red
+        - netflow          # Estadísticas de tráfico
+
+  # Fast log — Alertas en formato de texto simple, fácil de leer en tiempo real
+  - fast:
+      enabled: yes
+      filename: /var/log/suricata/fast.log
+      append: yes
+
+  # Stats — Estadísticas de rendimiento del IDS
+  - stats:
+      enabled: yes
+      filename: /var/log/suricata/stats.log
+      append: yes
+      interval: 30    # Escribe estadísticas cada 30 segundos
+
+
+# ============================================================================
+# PROTOCOLOS DE CAPA DE APLICACIÓN
+# ============================================================================
+app-layer:
+  protocols:
+    # HTTP — Detecta ataques web: SQL injection, XSS, LFI, RFI, etc.
+    http:
+      enabled: yes
+      memcap: 64mb
+
+    # HTTPS/TLS — Inspecciona metadatos de TLS sin desencriptar el contenido
+    tls:
+      enabled: yes
+      detection-ports:
+        dp: 443
+
+    # DNS — Detecta DNS tunneling, amplificación, envenenamiento de caché
+    dns:
+      tcp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+      udp:
+        enabled: yes
+        detection-ports:
+          dp: 53
+
+    # SMTP — Detecta spam, phishing, relay abuse
+    smtp:
+      enabled: yes
+      mime:
+        decode-mime: yes
+        decode-base64: yes
+        decode-quoted-printable: yes
+
+    # SSH — Detecta fuerza bruta y versiones vulnerables
+    ssh:
+      enabled: yes
+
+    # LDAP — Detecta LDAP injection y accesos no autorizados
+    ldap:
+      tcp:
+        enabled: yes
+        detection-ports:
+          dp: 389
+
+
+# ============================================================================
+# CONFIGURACIÓN DEL MOTOR
+# ============================================================================
+threading:
+  set-cpu-affinity: no
+  # Ajustar según núcleos disponibles en el contenedor
+  cpu-affinity:
+    - management-cpu-set:
+        cpu: [0]
+    - worker-cpu-set:
+        cpu: ["all"]
+
+# Límites de memoria
+stream:
+  memcap: 64mb
+  checksum-validation: yes
+  inline: no              # no = modo IDS (pasivo). yes = modo IPS (bloquea)
+  reassembly:
+    memcap: 256mb
+    depth: 1mb
+
+# Manejo de defragmentación IP
+defrag:
+  memcap: 32mb
+  hash-size: 65536
+  trackers: 65535
+  max-frags: 65535
+  prealloc: yes
+  timeout: 60
+
+# Seguimiento de conexiones
+flow:
+  memcap: 128mb
+  hash-size: 65536
+  prealloc: 10000
+  emergency-recovery: 30
+
+# ============================================================================
+# LOGGING INTERNO DE SURICATA
+# ============================================================================
+logging:
+  default-log-level: notice
+  outputs:
+    - console:
+        enabled: yes
+    - file:
+        enabled: yes
+        level: info
+        filename: /var/log/suricata/suricata.log

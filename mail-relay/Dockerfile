@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     rsyslog \
     sasl2-bin \
     iproute2 \
+    openssl \
     && apt-get clean
 
 COPY postfix/main.cf /etc/postfix/main.cf

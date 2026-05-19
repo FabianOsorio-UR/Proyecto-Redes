@@ -52,6 +52,7 @@ RUN apt-get update && apt-get install -y \
     mutt \
     mailutils \
     thunderbird \
+    swaks \
     firefox-esr \
     && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética (Prompt estilo Kali)

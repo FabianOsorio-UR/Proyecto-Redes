@@ -47,7 +47,8 @@ RUN apt-get update && apt-get install -y \
     dnsutils \
     mutt \
     mailutils \
-    thunderbird \
+    thunderbird \ 
+    swaks \
     firefox-esr \
     && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética

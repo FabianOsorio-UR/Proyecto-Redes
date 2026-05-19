@@ -1,72 +1,173 @@
 #!/bin/bash
 
+ERRORS=0
+
+cleanup() {
+  docker rm -f wan-test >/dev/null 2>&1 || true
+}
+
+run_ok_test() {
+  NAME="$1"
+  CMD="$2"
+  PATTERN="$3"
+  LOG="$4"
+
+  echo ""
+  echo "$NAME"
+
+  eval "$CMD" > "$LOG" 2>&1
+
+  if grep -q "$PATTERN" "$LOG"; then
+    echo "[OK] $NAME"
+  else
+    echo "[ERROR] $NAME"
+    cat "$LOG"
+    ERRORS=$((ERRORS+1))
+  fi
+}
+
+run_block_test() {
+  NAME="$1"
+  CMD="$2"
+  LOG="$3"
+
+  echo ""
+  echo "$NAME"
+
+  eval "$CMD" > "$LOG" 2>&1
+
+  if grep -q "succeeded" "$LOG" || grep -q "open" "$LOG"; then
+    echo "[ERROR] no se bloqueo como se esperaba: $NAME"
+    cat "$LOG"
+    ERRORS=$((ERRORS+1))
+  else
+    echo "[OK] bloqueo esperado: $NAME"
+  fi
+}
+
+run_fail_policy_test() {
+  NAME="$1"
+  CMD="$2"
+  PATTERN="$3"
+  LOG="$4"
+
+  echo ""
+  echo "$NAME"
+
+  eval "$CMD" > "$LOG" 2>&1
+
+  if grep -q "$PATTERN" "$LOG"; then
+    echo "[OK] fallo esperado: $NAME"
+  else
+    echo "[ERROR] no fallo como se esperaba: $NAME"
+    cat "$LOG"
+    ERRORS=$((ERRORS+1))
+  fi
+}
+
 echo "=================================================="
-echo "   TEST WAN -> MAIL RELAY SMTP 25"
+echo " TEST WAN -> MAIL RELAY / MAIL SERVER"
 echo "=================================================="
 
-echo "[1/4] Eliminando contenedor wan-test previo si existe..."
-docker rm -f wan-test 2>/dev/null || true
+echo ""
+echo "[1/6] Preparando entorno WAN"
+cleanup
 
-echo "[2/4] Creando contenedor temporal en firewall_wan_net..."
-docker run -it --rm \
+docker run -d \
   --name wan-test \
   --network firewall_wan_net \
   --cap-add NET_ADMIN \
-  debian:12 bash -c '
-    apt update &&
-    apt install -y iproute2 telnet netcat-openbsd &&
+  debian:12 sleep infinity >/dev/null 2>&1
 
-    echo ""
-    echo "========== CONFIGURACION DE RED =========="
-    ip a
-    echo ""
-    ip route
+if [ $? -eq 0 ]; then
+  echo "[OK] contenedor wan-test creado"
+else
+  echo "[ERROR] no se pudo crear wan-test"
+  exit 1
+fi
 
-    echo ""
-    echo "========== AGREGANDO RUTA HACIA DMZ PUBLICA =========="
-    ip route add 172.16.50.0/24 via 10.38.32.2 || true
-    ip route
+echo ""
+echo "[2/6] Instalando herramientas en wan-test"
 
-    echo ""
-    echo "========== PRUEBA DE CONECTIVIDAD =========="
-    nc -vz 172.16.50.30 25
+docker exec wan-test bash -c "apt update >/dev/null 2>&1 && apt install -y iproute2 netcat-openbsd swaks >/dev/null 2>&1"
 
-    echo ""
-    echo "=================================================="
-    echo " CONTENEDOR WAN LISTO"
-    echo "=================================================="
-    echo ""
-    echo "Prueba mala: spoofing de dominio interno desde WAN"
-    echo "--------------------------------------------------"
-    echo "telnet 172.16.50.30 25"
-    echo "HELO atacante.com"
-    echo "MAIL FROM:<usuario1@empresa.local>"
-    echo ""
-    echo "Resultado esperado:"
-    echo "554/553 No se aceptan remitentes internos por SMTP 25 sin autenticacion"
-    echo ""
-    echo "Prueba buena: externo hacia usuario interno"
-    echo "--------------------------------------------------"
-    echo "telnet 172.16.50.30 25"
-    echo "HELO externo.com"
-    echo "MAIL FROM:<alguien@externo.com>"
-    echo "RCPT TO:<usuario1@empresa.local>"
-    echo "DATA"
-    echo "Subject: Prueba WAN valida"
-    echo ""
-    echo "Correo externo hacia usuario interno."
-    echo "."
-    echo "QUIT"
-    echo ""
-    echo "Prueba mala: open relay"
-    echo "--------------------------------------------------"
-    echo "telnet 172.16.50.30 25"
-    echo "HELO atacante.com"
-    echo "MAIL FROM:<atacante@externo.com>"
-    echo "RCPT TO:<victima@gmail.com>"
-    echo ""
-    echo "Resultado esperado:"
-    echo "Relay access denied"
-    echo ""
-    bash
-  '
+if [ $? -eq 0 ]; then
+  echo "[OK] herramientas instaladas"
+else
+  echo "[ERROR] no se pudieron instalar herramientas en wan-test"
+  cleanup
+  exit 1
+fi
+
+echo ""
+echo "[3/6] Agregando rutas hacia DMZ publica y DMZ privada"
+
+docker exec wan-test bash -c "ip route add 172.16.50.0/24 via 10.38.32.2 || true" >/dev/null 2>&1
+docker exec wan-test bash -c "ip route add 192.168.100.0/24 via 10.38.32.2 || true" >/dev/null 2>&1
+
+echo "[OK] rutas agregadas"
+
+run_ok_test \
+"[4/6] WAN puede llegar al Mail Relay por SMTP 25" \
+"docker exec wan-test bash -c \"timeout 5 nc -vz 172.16.50.30 25\"" \
+"succeeded" \
+"/tmp/test-wan-relay-25.log"
+
+run_block_test \
+"[5/6] WAN no puede usar SMTP Submission 587 del Mail Relay" \
+"docker exec wan-test bash -c \"timeout 5 nc -vz 172.16.50.30 587\"" \
+"/tmp/test-wan-relay-587.log"
+
+run_block_test \
+"[5/6] WAN no puede llegar directo al Mail Server por SMTP 25" \
+"docker exec wan-test bash -c \"timeout 5 nc -vz 192.168.100.40 25\"" \
+"/tmp/test-wan-server-25.log"
+
+run_block_test \
+"[5/6] WAN no puede llegar directo al Mail Server por IMAP 143" \
+"docker exec wan-test bash -c \"timeout 5 nc -vz 192.168.100.40 143\"" \
+"/tmp/test-wan-server-143.log"
+
+run_ok_test \
+"[6/6] WAN puede entregar correo externo valido hacia usuario interno" \
+"docker exec wan-test bash -c \"swaks --server 172.16.50.30 --port 25 --from alguien@externo.com --to usuario1@empresa.local --header 'Subject: Prueba WAN valida' --body 'Correo externo valido hacia usuario interno.'\"" \
+"250 2.0.0 Ok: queued as" \
+"/tmp/test-wan-valido.log"
+
+run_fail_policy_test \
+"[6/6] WAN no puede fingir ser usuario interno @empresa.local" \
+"docker exec wan-test bash -c \"swaks --server 172.16.50.30 --port 25 --from usuario1@empresa.local --to usuario2@empresa.local --header 'Subject: Spoofing WAN' --body 'Esto debe ser rechazado.'\"" \
+"No se aceptan remitentes internos" \
+"/tmp/test-wan-spoof.log"
+
+run_fail_policy_test \
+"[6/6] WAN no puede usar el relay como open relay" \
+"docker exec wan-test bash -c \"swaks --server 172.16.50.30 --port 25 --from atacante@externo.com --to victima@gmail.com --header 'Subject: Open relay test' --body 'Esto debe ser rechazado.'\"" \
+"Relay access denied" \
+"/tmp/test-wan-open-relay.log"
+
+echo ""
+echo "[LIMPIEZA] Eliminando wan-test"
+cleanup
+echo "[OK] wan-test eliminado"
+
+echo ""
+echo "=================================================="
+echo " RESUMEN WAN"
+echo "=================================================="
+
+if [ "$ERRORS" -eq 0 ]; then
+  echo "[OK] Todas las pruebas WAN pasaron correctamente"
+  echo "[OK] WAN -> Relay:25 permitido"
+  echo "[OK] WAN -> Relay:587 bloqueado"
+  echo "[OK] WAN -> Mail Server:25 bloqueado"
+  echo "[OK] WAN -> Mail Server:143 bloqueado"
+  echo "[OK] WAN puede entregar correo externo valido"
+  echo "[OK] WAN no puede hacer spoofing @empresa.local"
+  echo "[OK] WAN no puede usar el relay como open relay"
+  exit 0
+else
+  echo "[ERROR] Fallaron $ERRORS prueba(s) WAN"
+  echo "Revisa los logs en /tmp/test-wan-*.log"
+  exit 1
+fi

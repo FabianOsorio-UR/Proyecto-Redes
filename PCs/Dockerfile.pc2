@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install -y \
     iputils-ping \
     iproute2 \
     iptables \
+    ca-certificates \
+    libnss3-tools \
     firefox \
     && rm -rf /var/lib/apt/lists/*
 

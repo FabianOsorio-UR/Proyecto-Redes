@@ -14,7 +14,7 @@ echo -e "${BLUE}==========================================================${NC}"
 # 0. Asegurar red persistente sin NAT
 if ! docker network inspect lan_net >/dev/null 2>&1; then
     echo -e "${YELLOW}[0/3] Creando red lan_net sin NAT...${NC}"
-    docker network create --driver bridge --subnet=220.200.20.0/24 --gateway=220.200.20.1 -o com.docker.network.bridge.enable_ip_masquerade=false lan_net
+    docker network create --driver bridge --subnet=220.200.20.0/24 --gateway=220.200.20.254 -o com.docker.network.bridge.enable_ip_masquerade=false lan_net
 fi
 
 # 1. Desplegar Infraestructura Base (Firewall + Proxy)

@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install -y \
     iputils-ping \
     iproute2 \
     iptables \
+    ca-certificates \
+    libnss3-tools \
     && apt-get clean
 	
 # 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)

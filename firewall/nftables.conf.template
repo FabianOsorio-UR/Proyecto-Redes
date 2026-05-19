@@ -15,7 +15,12 @@ define DMZ_PUB_NET     = 172.16.50.0/24
 define DMZ_PRIV_NET    = 192.168.100.0/24
 
 #------- IPs especificas de servidores ----------------------------------------------------------
+define FW_LAN           = 220.200.20.1
+define FW_DMZ_PUB       = 172.16.50.1
 define PROXY            = 220.200.20.10
+define PC1              = 220.200.20.20
+define PC2              = 220.200.20.30
+define DOCKER_HOST_NET  = 192.168.65.0/24
 define WEB_SRV          = 172.16.50.10
 define DNS_EXT          = 172.16.50.20
 define MAIL_RELAY       = 172.16.50.30
@@ -114,8 +119,8 @@ ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
 
                 # --- LAN to WAN (usuarios salen a internet) ---
                 # Bloqueo específico: PCs no pueden hacer ping a 8.8.8.8
-                iif $LAN_IF oif $WAN_IF ip saddr 220.200.20.30 ip daddr 8.8.8.8 counter log prefix "[BLOCK-PC2-8888] " drop
-                iif $LAN_IF oif $WAN_IF ip saddr 220.200.20.20 ip daddr 8.8.8.8 counter log prefix "[BLOCK-PC1-8888] " drop
+                iif $LAN_IF oif $WAN_IF ip saddr $PC2 ip daddr 8.8.8.8 counter log prefix "[BLOCK-PC2-8888] " drop
+                iif $LAN_IF oif $WAN_IF ip saddr $PC1 ip daddr 8.8.8.8 counter log prefix "[BLOCK-PC1-8888] " drop
                 
                 # ICMP solo permitido para diagnóstico interno (bloquear hacia WAN)
                 iif $LAN_IF oif $WAN_IF ip protocol icmp counter log prefix "[LAN-WAN-ICMP-BLOCK] " drop
@@ -188,6 +193,7 @@ ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
 table ip nat {
         chain postrouting {
                 type nat hook postrouting priority 100;
+                oif $DMZ_PUB_IF ip saddr $PROXY ip daddr $WEB_SRV tcp dport {80, 443} snat to $FW_DMZ_PUB
                 oif $WAN_IF ip saddr $LAN_NET masquerade
         }
 }

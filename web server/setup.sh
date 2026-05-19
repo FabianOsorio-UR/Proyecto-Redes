@@ -13,12 +13,16 @@ if [ ! -f /usr/local/bin/mkcert ]; then
 fi
 
 echo -e "${GREEN}[2/4] Generando Certificados SSL Locales...${NC}"
-mkcert -install
 mkdir -p certs
-# Generamos el certificado para la IP de la DMZ
-mkcert 172.16.50.10
-mv 172.16.50.10.pem certs/server.crt
-mv 172.16.50.10-key.pem certs/server.key
+
+# Generamos el certificado para el dominio público del laboratorio y la IP DMZ.
+mkcert -install
+mkcert www.eltiempo.com eltiempo.com 172.16.50.10
+mv www.eltiempo.com+2.pem certs/server.crt
+mv www.eltiempo.com+2-key.pem certs/server.key
+
+# Exportamos la CA local para que PC1/PC2 la monten y confíen en HTTPS.
+cp "$(mkcert -CAROOT)/rootCA.pem" certs/lab-ca.crt
 
 echo -e "${GREEN}[3/4] Limpiando contenedores previos...${NC}"
 docker-compose down 2>/dev/null

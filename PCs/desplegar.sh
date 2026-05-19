@@ -9,6 +9,9 @@ NC='\033[0m'
 
 # Obtener la ruta del directorio del script
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+LAB_CA="$ROOT_DIR/web server/certs/lab-ca.crt"
+LAB_CA_MOUNT=()
 
 echo -e "${BLUE}>>> Iniciando despliegue de estaciones de trabajo (PCs)...${NC}"
 
@@ -20,6 +23,11 @@ docker rm -f PC1 PC2 2>/dev/null
 # Usamos la red existente 'lan_net' sin NAT automático
 LAN_NET="lan_net"
 echo -e "${GREEN}[✔] Usando red dedicada: $LAN_NET${NC}"
+if [ ! -f "$LAB_CA" ]; then
+    echo -e "${YELLOW}[!] No existe $LAB_CA. Ejecuta primero setup.sh del servidor web para generar la CA HTTPS.${NC}"
+else
+    LAB_CA_MOUNT=(-v "$LAB_CA:/usr/local/share/ca-certificates/lab-ca.crt:ro")
+fi
 
 # 3. Construcción de imágenes
 echo -e "${GREEN}[2/4] Construyendo imágenes de PC1 y PC2...${NC}"
@@ -32,11 +40,13 @@ docker run -itd \
     --name PC1 \
     --hostname PC1-kali \
     --cap-add NET_ADMIN \
-    -p 5901:5901 \
+    --network "$LAN_NET" \
+    --ip 220.200.20.20 \
+    --dns 172.16.50.20 \
+    "${LAB_CA_MOUNT[@]}" \
+    -p 5901:5900 \
     -p 6080:6080 \
     pc1-kali-final
-
-docker network connect --ip 220.200.20.20 "$LAN_NET" PC1
 
 # 5. Lanzamiento de PC2 (Ubuntu)
 echo -e "${GREEN}[4/4] Lanzando PC2 - Ubuntu (.30)...${NC}"
@@ -44,11 +54,13 @@ docker run -itd \
     --name PC2 \
     --hostname PC2-ubuntu \
     --cap-add NET_ADMIN \
-    -p 5902:5901 \
+    --network "$LAN_NET" \
+    --ip 220.200.20.30 \
+    --dns 172.16.50.20 \
+    "${LAB_CA_MOUNT[@]}" \
+    -p 5902:5900 \
     -p 6081:6080 \
     pc2-ubuntu-final
-
-docker network connect --ip 220.200.20.30 "$LAN_NET" PC2
 
 # La configuración de routing se hace automáticamente en los entrypoints
 echo -e "${GREEN}Esperando configuración de routing...${NC}"

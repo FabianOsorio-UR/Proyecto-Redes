@@ -45,10 +45,8 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[2/9] Limpiando contenedores/redes anteriores del laboratorio..."
+echo "[2/9] Limpiando contenedores DNS anteriores..."
 docker rm -f dns-master dns-slave >/dev/null 2>&1 || true
-docker network rm "$PUBLIC_NET_NAME" >/dev/null 2>&1 || true
-docker network rm "$PRIVATE_NET_NAME" >/dev/null 2>&1 || true
 rm -rf "$LAB_DIR"
 mkdir -p "$LAB_DIR/master" "$LAB_DIR/slave"
 
@@ -66,9 +64,16 @@ EOF
 
 docker build -t "$IMAGE_NAME" "$LAB_DIR" >/dev/null
 
-echo "[4/9] Creando redes Docker con las IPs del proyecto..."
-# docker network create --subnet "$PUBLIC_SUBNET" "$PUBLIC_NET_NAME" >/dev/null
-# docker network create --subnet "$PRIVATE_SUBNET" "$PRIVATE_NET_NAME" >/dev/null
+echo "[4/9] Verificando redes Docker existentes del firewall..."
+if ! docker network inspect "$PUBLIC_NET_NAME" >/dev/null 2>&1; then
+  echo "ERROR: No existe la red $PUBLIC_NET_NAME. Levanta primero el firewall."
+  exit 1
+fi
+
+if ! docker network inspect "$PRIVATE_NET_NAME" >/dev/null 2>&1; then
+  echo "ERROR: No existe la red $PRIVATE_NET_NAME. Levanta primero el firewall."
+  exit 1
+fi
 
 
 echo "[5/9] Generando configuración segura del DNS MASTER..."

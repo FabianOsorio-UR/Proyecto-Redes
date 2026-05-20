@@ -143,13 +143,39 @@ Para que el navegador confíe en el certificado, la máquina debe confiar en la 
 
 ## Seguridad
 
-El despliegue incluye varias capas de seguridad para el contenedor Apache:
+El despliegue usa archivos y configuraciones específicas para que el microservicio Apache sea más seguro:
 
-- HTTPS obligatorio: solo se expone el puerto `443` y no se habilita HTTP.
-- Certificados TLS locales generados con `mkcert` para cifrar el tráfico entre el cliente y el servidor.
-- Red segregada: el contenedor solo está conectado a la red Docker externa `firewall_dmz_pub_net` de la DMZ pública.
-- Contenedor endurecido: se usan políticas de seguridad de Docker como `read_only`, `tmpfs`, `no-new-privileges`, `cap_drop` y `cap_add`.
-- Sin servicio de firewall en el contenedor: el control de tráfico se delega al firewall externo, evitando configuraciones de red innecesarias dentro del contenedor.
+- `docker-compose.yml` controla el acceso de red y las políticas de contenedor.
+  - HTTPS obligatorio: en este archivo se expone únicamente el puerto `443` y no se publica el puerto `80`, evitando que el servicio acepte conexiones HTTP sin cifrar.
+  - Red segregada: define que el contenedor se una solo a la red externa `firewall_dmz_pub_net`, limitando su visibilidad a la DMZ pública.
+  - Contenedor endurecido: establece `read_only`, `tmpfs`, `no-new-privileges`, `cap_drop` y `cap_add` para reducir el acceso a recursos del host, mitigar elevaciones de privilegios y limitar la superficie de ataque.
+
+- `httpd.conf` y `conf.d/` refuerzan la seguridad de Apache.
+  - HTTPS obligatorio: `httpd.conf` configura SSL/TLS y apunta a los certificados en `certs/`, asegurando que Apache atienda tráfico cifrado.
+  - Se evitan configuraciones inseguras y se limita el servicio a las rutas y hosts virtuales previstos, reduciendo la exposición de recursos innecesarios.
+
+- `certs/server.crt` y `certs/server.key` proporcionan cifrado TLS.
+  - Certificados TLS locales: `setup.sh` usa `mkcert` para generar estos archivos y habilitar cifrado entre cliente y servidor, evitando tráfico en texto plano.
+  - El uso de TLS impide la interceptación sencilla de credenciales y datos transmitidos.
+
+- `setup.sh` automatiza una puesta en marcha más segura.
+  - Genera los certificados TLS en `certs/` y asegura que el servicio se inicie con la configuración correcta.
+  - También limpia contenedores previos, evitando ejecuciones con configuraciones desactualizadas.
+
+- Diseño de responsabilidades claras.
+  - Sin servicio de firewall dentro del contenedor: el README y la configuración dejan claro que el filtrado de tráfico y la DMZ son responsabilidad del firewall externo, lo que evita añadir reglas complejas dentro de Apache y reduce el riesgo de errores de red en el contenedor.
+
+## Comportamiento esperado
+
+El microservicio Apache debe comportarse así:
+
+- Levantarse correctamente con `docker compose up -d` en la carpeta `web server/`.
+- Asignar la IP fija `172.16.50.10` en la red `firewall_dmz_pub_net`.
+- Servir solo contenido HTTPS usando los certificados en `certs/server.crt` y `certs/server.key`.
+- No aceptar conexiones HTTP en el puerto `80`.
+- Mantener el contenedor en modo de solo lectura y con privilegios mínimos según las políticas definidas en `docker-compose.yml`.
+- Cargar la configuración de Apache desde `httpd.conf` y `conf.d/` sin exponer servicios o rutas innecesarias.
+- Depender del firewall externo para el control de tráfico hacia/desde Internet, manteniendo el contenedor enfocado solo en atender solicitudes HTTPS.
 
 ## Acceso al servicio
 

@@ -74,7 +74,6 @@ docker run -d \
 echo "---"
 echo "✅ CONFIGURACIÓN FINALIZADA"
 echo "🔍 Red utilizada: $RED_DMZ_PRIV"
-echo "🆔 DNS en /etc/resolv.conf (phpldapadmin): 172.16.50.20"
 echo "🔗 Conexión LDAP via: ldap.misarchivos.com"
 
 # Verificación rápida del DNS

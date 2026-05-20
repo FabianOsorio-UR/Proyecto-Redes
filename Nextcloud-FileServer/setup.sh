@@ -4,6 +4,7 @@
 # Ejecutar como root en Ubuntu 22.04 LTS limpio
 # =============================================================
 set -euo pipefail
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
 
@@ -45,6 +46,12 @@ log "Creando estructura de directorios..."
 mkdir -p /srv/nextcloud/{data,config,db,certs,nginx,logs}
 mkdir -p /srv/backups/nextcloud
 chmod 750 /srv/nextcloud/data
+
+# -- 4b. Copiar proyecto a /opt/nextcloud --------------------
+log "Copiando proyecto a /opt/nextcloud..."
+mkdir -p /opt/nextcloud
+cp "$SCRIPT_DIR/docker-compose.yml" /opt/nextcloud/
+[ -f "$SCRIPT_DIR/.env" ] && cp "$SCRIPT_DIR/.env" /opt/nextcloud/
 
 # -- 5. Copiar configuracion de Nginx ------------------------
 log "Copiando configuracion de Nginx..."
@@ -135,16 +142,13 @@ echo "  Configuracion completada exitosamente"
 echo "============================================="
 echo ""
 echo "SIGUIENTES PASOS:"
-echo "1. Copia el .env.example a .env:"
-echo "   cp .env.example .env"
-echo "2. Edita .env con tus contrasenas seguras:"
-echo "   nano .env"
-echo "3. Genera el certificado SSL con tu IP:"
+echo "1. Genera el certificado SSL con tu IP:"
 echo "   openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \\"
 echo "       -keyout /srv/nextcloud/certs/nextcloud.key \\"
 echo "       -out /srv/nextcloud/certs/nextcloud.crt \\"
-echo "       -subj \"/CN=192.168.100.40\" \\"
-echo "       -addext \"subjectAltName=IP:192.168.100.40\""
-echo "4. Levanta los contenedores:"
-echo "   docker compose up -d"
+echo "       -subj \"/CN=192.168.100.30\" \\"
+echo "       -addext \"subjectAltName=IP:192.168.100.30\""
+echo "2. Edita /opt/nextcloud/.env con tus credenciales reales."
+echo "3. Levanta los contenedores:"
+echo "   cd /opt/nextcloud && docker compose up -d"
 echo "============================================="

@@ -13,12 +13,12 @@ echo -e "${BLUE}==========================================================${NC}"
 
 # 0. Asegurar red persistente sin NAT
 if ! docker network inspect lan_net >/dev/null 2>&1; then
-    echo -e "${YELLOW}[0/3] Creando red lan_net sin NAT...${NC}"
+    echo -e "${YELLOW}[0/4] Creando red lan_net sin NAT...${NC}"
     docker network create --driver bridge --subnet=220.200.20.0/24 --gateway=220.200.20.254 -o com.docker.network.bridge.enable_ip_masquerade=false lan_net
 fi
 
 # 1. Desplegar Infraestructura Base (Firewall + Proxy)
-echo -e "${YELLOW}[1/3] Levantando Firewall y Reverse-Proxy...${NC}"
+echo -e "${YELLOW}[1/4] Levantando Firewall y Reverse-Proxy...${NC}"
 if [ -f "firewall/start-deploy.sh" ]; then
     cd firewall
     chmod +x start-deploy.sh
@@ -29,8 +29,19 @@ else
     exit 1
 fi
 
-# 2. Desplegar Estaciones de Trabajo (PC1 + PC2)
-echo -e "${YELLOW}[2/3] Levantando PC1 y PC2...${NC}"
+# 2. Desplegar Servidor de Archivos (Nextcloud)
+echo -e "${YELLOW}[2/4] Levantando Servidor de Archivos Nextcloud...${NC}"
+if [ -d "Nextcloud-FileServer" ]; then
+    cd Nextcloud-FileServer
+    docker compose up -d
+    cd ..
+else
+    echo -e "${RED}Error: No se encontró directorio Nextcloud-FileServer${NC}"
+    exit 1
+fi
+
+# 3. Desplegar Estaciones de Trabajo (PC1 + PC2)
+echo -e "${YELLOW}[3/4] Levantando PC1 y PC2...${NC}"
 if [ -f "PCs/desplegar.sh" ]; then
     cd PCs
     chmod +x desplegar.sh

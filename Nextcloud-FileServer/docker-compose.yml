@@ -55,7 +55,7 @@ services:
       PHP_MEMORY_LIMIT:          ${PHP_MEMORY_LIMIT}
       TRUSTED_PROXIES:           nginx
       OVERWRITEPROTOCOL:         https
-      OVERWRITE_CLI_URL:         https://192.168.100.40
+      OVERWRITE_CLI_URL:         https://192.168.100.30
     volumes:
       # PERSISTENCIA CRITICA: configuracion (config.php y demas)
       - /srv/nextcloud/config:/var/www/html/config
@@ -77,16 +77,14 @@ services:
     restart: unless-stopped
     depends_on:
       - nextcloud
-    ports:
-      # Unicos puertos expuestos al host
-      - "192.168.100.40:80:80"
-      - "192.168.100.40:443:443"
     volumes:
       - /srv/nextcloud/nginx/nextcloud.conf:/etc/nginx/conf.d/nextcloud.conf:ro
       - /srv/nextcloud/certs:/etc/nginx/certs:ro
       - /srv/nextcloud/logs:/var/log/nginx
     networks:
-      - nextcloud_internal
+      nextcloud_internal:
+      firewall_dmz_priv_net:
+        ipv4_address: 192.168.100.30
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -102,6 +100,9 @@ networks:
     ipam:
       config:
         - subnet: 172.20.0.0/24
+  firewall_dmz_priv_net:
+    external: true
+    name: firewall_dmz_priv_net
 
 # -- VOLUMENES NOMBRADOS -------------------------------------
 volumes:

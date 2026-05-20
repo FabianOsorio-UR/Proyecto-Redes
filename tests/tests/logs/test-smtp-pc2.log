@@ -41,18 +41,18 @@
 <~  250 2.1.5 Ok
  ~> DATA
 <~  354 End data with <CR><LF>.<CR><LF>
- ~> Date: Wed, 20 May 2026 21:09:13 +0000
+ ~> Date: Wed, 20 May 2026 23:17:48 +0000
  ~> To: usuario1@empresa.local
  ~> From: usuario2@empresa.local
  ~> Subject: Prueba SMTP STARTTLS usuario2
- ~> Message-Id: <20260520210913.000776@PC2-ubuntu>
+ ~> Message-Id: <20260520231748.001637@PC2-ubuntu>
  ~> X-Mailer: swaks v20201014.0 jetmore.org/john/code/swaks/
  ~> 
  ~> Correo enviado desde PC2 usando swaks, SMTP AUTH y STARTTLS.
  ~> 
  ~> 
  ~> .
-<~  250 2.0.0 Ok: queued as 89BE332357B
+<~  250 2.0.0 Ok: queued as 903FC3C100E
  ~> QUIT
 <~  221 2.0.0 Bye
 === Connection closed with remote host.

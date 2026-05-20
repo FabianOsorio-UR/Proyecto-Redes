@@ -1,8 +1,8 @@
 === Trying 172.16.50.30:587...
 === Connected to 172.16.50.30.
+*** Host did not advertise authentication
 <-  220 relay.empresa.local ESMTP Postfix
  -> EHLO PC1-kali
-*** Host did not advertise authentication
 <-  250-relay.empresa.local
 <-  250-PIPELINING
 <-  250-SIZE 10240000

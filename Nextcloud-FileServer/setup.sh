@@ -4,6 +4,9 @@
 # Ejecutar como root en Ubuntu 22.04 LTS limpio
 # =============================================================
 set -euo pipefail
+
+[[ $EUID -ne 0 ]] && { echo "ERROR: Ejecutar como root (sudo ./setup.sh)"; exit 1; }
+
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1"; }
@@ -18,7 +21,7 @@ apt update && apt upgrade -y
 log "Instalando dependencias..."
 apt install -y curl gnupg2 ca-certificates lsb-release \
     apt-transport-https software-properties-common \
-    fail2ban net-tools ufw
+    fail2ban net-tools ufw openssl
 
 # -- 3. Instalar Docker --------------------------------------
 log "Instalando Docker..."
@@ -46,6 +49,9 @@ log "Creando estructura de directorios..."
 mkdir -p /srv/nextcloud/{data,config,db,certs,nginx,logs}
 mkdir -p /srv/backups/nextcloud
 chmod 750 /srv/nextcloud/data
+# uid=33 (www-data) es el usuario de Nextcloud dentro del contenedor
+chown -R 33:33 /srv/nextcloud/data
+chown -R 33:33 /srv/nextcloud/config
 
 # -- 4b. Copiar proyecto a /opt/nextcloud --------------------
 log "Copiando proyecto a /opt/nextcloud..."
@@ -53,11 +59,41 @@ mkdir -p /opt/nextcloud
 cp "$SCRIPT_DIR/docker-compose.yml" /opt/nextcloud/
 [ -f "$SCRIPT_DIR/.env" ] && cp "$SCRIPT_DIR/.env" /opt/nextcloud/
 
+# Cargar variables para uso en el resto del script
+# shellcheck source=/dev/null
+source /opt/nextcloud/.env
+
 # -- 5. Copiar configuracion de Nginx ------------------------
 log "Copiando configuracion de Nginx..."
-cp nginx/nextcloud.conf /srv/nextcloud/nginx/nextcloud.conf
+cp "$SCRIPT_DIR/nginx/nextcloud.conf" /srv/nextcloud/nginx/nextcloud.conf
 
-# -- 6. Configurar Fail2ban ----------------------------------
+# -- 6. Generar certificado SSL ------------------------------
+log "Generando certificado SSL..."
+if [ ! -f /srv/nextcloud/certs/nextcloud.crt ]; then
+    CERT_CN=""
+    SAN=""
+    for domain in $NEXTCLOUD_TRUSTED_DOMAINS; do
+        if [[ $domain =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            [[ -z "$CERT_CN" ]] && CERT_CN="$domain"
+            SAN="${SAN:+$SAN,}IP:$domain"
+        else
+            [[ -z "$CERT_CN" ]] && CERT_CN="$domain"
+            SAN="${SAN:+$SAN,}DNS:$domain"
+        fi
+    done
+    openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \
+        -keyout /srv/nextcloud/certs/nextcloud.key \
+        -out /srv/nextcloud/certs/nextcloud.crt \
+        -subj "/CN=${CERT_CN:-nextcloud}" \
+        -addext "subjectAltName=${SAN}" \
+        2>/dev/null
+    chmod 600 /srv/nextcloud/certs/nextcloud.key
+    log "Certificado SSL generado correctamente"
+else
+    log "Certificado SSL ya existe, omitiendo generacion"
+fi
+
+# -- 7. Configurar Fail2ban ----------------------------------
 log "Configurando Fail2ban..."
 tee /etc/fail2ban/filter.d/nextcloud.conf << 'FAIL2BAN'
 [Definition]
@@ -84,7 +120,25 @@ systemctl enable fail2ban
 systemctl restart fail2ban
 log "Fail2ban configurado correctamente"
 
-# -- 7. Configurar script de backup --------------------------
+# -- 8. Configurar logrotate ---------------------------------
+log "Configurando logrotate..."
+tee /etc/logrotate.d/nextcloud << 'LOGROTATE'
+/srv/nextcloud/logs/*.log {
+    daily
+    missingok
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    sharedscripts
+    postrotate
+        docker kill --signal=USR1 nextcloud_proxy 2>/dev/null || true
+    endscript
+}
+LOGROTATE
+log "Logrotate configurado correctamente"
+
+# -- 9. Configurar script de backup --------------------------
 log "Configurando backup automatico..."
 tee /usr/local/bin/nextcloud-backup.sh << 'BACKUP'
 #!/bin/bash
@@ -131,24 +185,33 @@ BACKUP
 chmod 700 /usr/local/bin/nextcloud-backup.sh
 chown root:root /usr/local/bin/nextcloud-backup.sh
 
-# Programar en cron
-(crontab -l 2>/dev/null; echo "0 2 * * * /usr/local/bin/nextcloud-backup.sh >> /var/log/nextcloud-backup.log 2>&1") | crontab -
-log "Backup programado diariamente a las 2:00 AM"
+# Programar en cron (evitar duplicados en re-ejecucion)
+if ! crontab -l 2>/dev/null | grep -q 'nextcloud-backup'; then
+    (crontab -l 2>/dev/null; echo "0 2 * * * /usr/local/bin/nextcloud-backup.sh >> /var/log/nextcloud-backup.log 2>&1") | crontab -
+    log "Backup programado diariamente a las 2:00 AM"
+else
+    log "Cron de backup ya existe, omitiendo"
+fi
 
-# -- 8. Mensaje final ----------------------------------------
+# -- 10. Levantar contenedores --------------------------------
+log "Descargando imagenes actualizadas..."
+cd /opt/nextcloud
+docker compose pull
+
+log "Levantando contenedores..."
+docker compose up -d
+log "Contenedores iniciados correctamente"
+
+# -- 11. Mensaje final ----------------------------------------
 echo ""
 echo "============================================="
 echo "  Configuracion completada exitosamente"
 echo "============================================="
 echo ""
-echo "SIGUIENTES PASOS:"
-echo "1. Genera el certificado SSL con tu IP:"
-echo "   openssl req -x509 -nodes -days 3650 -newkey rsa:4096 \\"
-echo "       -keyout /srv/nextcloud/certs/nextcloud.key \\"
-echo "       -out /srv/nextcloud/certs/nextcloud.crt \\"
-echo "       -subj \"/CN=192.168.100.30\" \\"
-echo "       -addext \"subjectAltName=IP:192.168.100.30\""
-echo "2. Edita /opt/nextcloud/.env con tus credenciales reales."
-echo "3. Levanta los contenedores:"
-echo "   cd /opt/nextcloud && docker compose up -d"
+echo "ACCESO:"
+echo "  URL:    ${NEXTCLOUD_URL}"
+echo "  Admin:  ${NEXTCLOUD_ADMIN_USER}"
+echo ""
+echo "NOTA: Certificado SSL auto-firmado."
+echo "      Acepta la excepcion de seguridad en el navegador."
 echo "============================================="

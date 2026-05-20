@@ -142,7 +142,10 @@ ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
                 # --- LAN to DMZ_Private (Usuarios consultando correo interno) ---
                 # Permitir IMAP (143), IMAPS (993), POP3 (110) o POP3S (995)
                 iif $LAN_IF oif $DMZ_PRIV_IF ip daddr $MAIL_SRV tcp dport {143, 993, 110, 995} accept
-                
+
+                # Acceso exclusivo desde LAN al File Server (HTTP redirect + HTTPS)
+                iif $LAN_IF oif $DMZ_PRIV_IF ip daddr $FILE_SRV tcp dport { 80, 443 } accept
+
                 # Acceso al DNS interno desde la LAN
                 iif $LAN_IF oif $DMZ_PRIV_IF ip daddr $DNS_INT udp dport 53 accept
 

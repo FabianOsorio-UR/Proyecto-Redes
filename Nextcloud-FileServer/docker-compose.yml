@@ -55,7 +55,7 @@ services:
       PHP_MEMORY_LIMIT:          ${PHP_MEMORY_LIMIT}
       TRUSTED_PROXIES:           nginx
       OVERWRITEPROTOCOL:         https
-      OVERWRITE_CLI_URL:         https://192.168.100.30
+      OVERWRITE_CLI_URL:         ${NEXTCLOUD_URL}
     volumes:
       # PERSISTENCIA CRITICA: configuracion (config.php y demas)
       - /srv/nextcloud/config:/var/www/html/config
@@ -69,6 +69,12 @@ services:
       - nextcloud_internal
     security_opt:
       - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost/status.php"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
 
   # -- 3. REVERSE PROXY: Nginx ------------------------------
   nginx:

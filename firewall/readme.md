@@ -4,6 +4,14 @@ Este repositorio contiene la configuración y despliegue de un **Firewall basado
 
 El firewall funciona como el punto central de seguridad de la infraestructura. Su principal objetivo es controlar el tráfico entre las diferentes redes, permitiendo únicamente los flujos autorizados y bloqueando todo tráfico no permitido mediante una política de seguridad **Default Drop**.
 
+## Resumen Ejecutivo
+
+Este proyecto presenta un firewall contenerizado basado en **Ubuntu 22.04, Docker, Docker Compose y nftables**, diseñado para proteger una infraestructura de red segmentada en cuatro zonas: **WAN, LAN, DMZ Pública y DMZ Privada**. El firewall opera bajo una política de seguridad **Default Drop**, por lo que todo tráfico es bloqueado por defecto y solo se permite aquello que ha sido autorizado mediante reglas específicas.
+
+La configuración implementa un total de **48 reglas principales**, distribuidas entre validación temprana, filtrado de tráfico y NAT. Estas reglas permiten controlar la comunicación entre usuarios internos, servidores públicos, servicios privados y la red externa. Además, el firewall incorpora protección contra **IP spoofing**, bloqueo de paquetes TCP anómalos, control de fragmentación, restricción de tráfico ICMP hacia la WAN, acceso controlado a servicios como **HTTP, HTTPS, DNS, SMTP, LDAP, IMAP y POP3**, y traducción de direcciones mediante **SNAT y masquerade**.
+
+El sistema también incluye scripts de automatización que permiten desplegar el firewall, detectar dinámicamente las interfaces asignadas por Docker, generar la configuración final de nftables y verificar la carga correcta de las reglas. En las siguientes secciones se describe con mayor detalle la arquitectura de red, el direccionamiento IP, la función de cada archivo, el proceso de instalación, las reglas implementadas, las pruebas de validación y las recomendaciones de mejora.
+
 ---
 
 ## Tabla de Contenido

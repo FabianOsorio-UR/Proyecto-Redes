@@ -27,11 +27,10 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     libnss3-tools \
     && apt-get clean
-	
+
 # 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)
 RUN apt-get update && apt-get install -y \
     firefox-esr \
-    metasploit-framework \
     wireshark \
     nmap \
     john \

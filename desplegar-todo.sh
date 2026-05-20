@@ -31,12 +31,12 @@ fi
 
 # 2. Desplegar Servidor de Archivos (Nextcloud)
 echo -e "${YELLOW}[2/4] Levantando Servidor de Archivos Nextcloud...${NC}"
-if [ -d "Nextcloud-FileServer" ]; then
+if [ -f "Nextcloud-FileServer/setup.sh" ]; then
     cd Nextcloud-FileServer
-    docker compose up -d
+    sudo ./setup.sh
     cd ..
 else
-    echo -e "${RED}Error: No se encontró directorio Nextcloud-FileServer${NC}"
+    echo -e "${RED}Error: No se encontró Nextcloud-FileServer/setup.sh${NC}"
     exit 1
 fi
 

@@ -1,0 +1,21 @@
+=== Trying 172.16.50.30:25...
+=== Connected to 172.16.50.30.
+<-  220 relay.empresa.local ESMTP Postfix
+ -> EHLO 7dd522f0c6da
+<-  250-relay.empresa.local
+<-  250-PIPELINING
+<-  250-SIZE 10240000
+<-  250-VRFY
+<-  250-ETRN
+<-  250-STARTTLS
+<-  250-ENHANCEDSTATUSCODES
+<-  250-8BITMIME
+<-  250-DSN
+<-  250 CHUNKING
+ -> MAIL FROM:<atacante@externo.com>
+<-  250 2.1.0 Ok
+ -> RCPT TO:<victima@gmail.com>
+<** 554 5.7.1 <victima@gmail.com>: Relay access denied
+ -> QUIT
+<-  221 2.0.0 Bye
+=== Connection closed with remote host.

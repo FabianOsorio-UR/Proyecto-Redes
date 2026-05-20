@@ -14,6 +14,17 @@ Este documento describe el despliegue del servidor web como parte de la arquitec
 
 > Importante: la red Docker `firewall_dmz_pub_net` debe crearse desde la carpeta `firewall/` antes de levantar este servicio.
 
+## Descripción de los Archivos
+
+Esta carpeta contiene todo lo necesario para desplegar un servidor Apache HTTPS dentro de la DMZ pública.
+
+- `docker-compose.yml`: define el servicio `apache`, la red externa `firewall_dmz_pub_net`, la IP estática y los volúmenes montados.
+- `httpd.conf`: configuración principal de Apache para habilitar SSL, el servidor y los módulos necesarios.
+- `conf.d/`: configuraciones adicionales de Apache como hosts virtuales y ajustes específicos del servicio.
+- `html/main/index.html`: página web estática servida por Apache.
+- `certs/`: almacena los certificados TLS `server.crt` y `server.key` generados por `mkcert`.
+- `setup.sh`: script de instalación y despliegue que crea certificados, limpia contenedores previos y levanta el servicio.
+
 ## Descripción del contenedor
 
 El servicio `apache` se ejecuta dentro de un contenedor Docker a partir de la imagen `httpd:2.4.64`.
@@ -129,6 +140,16 @@ El script `setup.sh`:
 
 Los certificados se generan en `certs/server.crt` y `certs/server.key`.
 Para que el navegador confíe en el certificado, la máquina debe confiar en la CA local de `mkcert`.
+
+## Seguridad
+
+El despliegue incluye varias capas de seguridad para el contenedor Apache:
+
+- HTTPS obligatorio: solo se expone el puerto `443` y no se habilita HTTP.
+- Certificados TLS locales generados con `mkcert` para cifrar el tráfico entre el cliente y el servidor.
+- Red segregada: el contenedor solo está conectado a la red Docker externa `firewall_dmz_pub_net` de la DMZ pública.
+- Contenedor endurecido: se usan políticas de seguridad de Docker como `read_only`, `tmpfs`, `no-new-privileges`, `cap_drop` y `cap_add`.
+- Sin servicio de firewall en el contenedor: el control de tráfico se delega al firewall externo, evitando configuraciones de red innecesarias dentro del contenedor.
 
 ## Acceso al servicio
 

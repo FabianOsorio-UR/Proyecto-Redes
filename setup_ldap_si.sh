@@ -62,8 +62,8 @@ echo "✅ Datos inyectados correctamente."
 docker run -d \
   --name phpldapadmin-pruebas \
   --network "$RED_DMZ_PRIV" \
-  --ip 192.168.100.21 \
-  --dns 172.16.50.20 \
+  --ip 192.168.100.11 \
+  --dns 192.168.100.20 \
   -p 443:443 \
   -e PHPLDAPADMIN_LDAP_HOSTS=ldap.misarchivos.com \
   -e PHPLDAPADMIN_HTTPS=true \

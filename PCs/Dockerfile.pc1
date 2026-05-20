@@ -1,32 +1,51 @@
-# 1. Base oficial
+# 1. Base oficial de Kali Linux
 FROM kalilinux/kali-rolling
 
-# 2. Evitar bloqueos
+# 2. Evitar bloqueos de interfaz durante la instalación
 ENV DEBIAN_FRONTEND=noninteractive
 
-# 3. Instalación de herramientas y Entorno Gráfico
+# 3. Configuración para que Wireshark se instale sin preguntar permisos
+RUN echo "wireshark-common wireshark/install-setuid boolean true" | debconf-set-selections
+
+# 4. Instalación de Entorno Gráfico, acceso Web y herramientas base
 RUN apt-get update && apt-get install -y \
-    kali-desktop-xfce \
+    xfce4 \
+    xfce4-goodies \
+    dbus-x11 \
     tightvncserver \
     x11vnc \
     xvfb \
+    novnc \
+    websockify \
+    python3 \
+    curl \
     nano \
     net-tools \
     iputils-ping \
     iproute2 \
     iptables \
-    vim \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+    ca-certificates \
+    libnss3-tools \
+    && apt-get clean
 
-# 4. Configuración estética (Colores Kali)
+# 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)
+RUN apt-get update && apt-get install -y \
+    firefox-esr \
+    metasploit-framework \
+    wireshark \
+    nmap \
+    john \
+    netcat-traditional \
+    && apt-get clean
+
+# 6. Configuración estética (Prompt estilo Kali)
 RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
 
-# 5. Copiar script de arranque
+# 7. Copiar script de arranque
 COPY entrypoint_pc1.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# 6. Puerto para VNC
-EXPOSE 5901
+# 8. Puertos (VNC y noVNC)
+EXPOSE 5900 6080
 
 CMD ["/entrypoint.sh"]

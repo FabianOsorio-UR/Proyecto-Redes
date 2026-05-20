@@ -288,8 +288,9 @@ dns-master  IN A ${DNS_MASTER_PRIVATE_IP}
 
 @           IN A ${FILE_SERVER_IP}
 www         IN A ${FILE_SERVER_IP}
-files       IN A ${FILE_SERVER_IP}
-ldap        IN A 192.168.100.10
+files       IN A 192.168.100.10
+
+ldap        
 EOF
 
 # ============================================================

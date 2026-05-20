@@ -1,0 +1,61 @@
+=== Trying 172.16.50.30:587...
+=== Connected to 172.16.50.30.
+<-  220 relay.empresa.local ESMTP Postfix
+ -> EHLO PC1-kali
+<-  250-relay.empresa.local
+<-  250-PIPELINING
+<-  250-SIZE 10240000
+<-  250-VRFY
+<-  250-ETRN
+<-  250-STARTTLS
+<-  250-ENHANCEDSTATUSCODES
+<-  250-8BITMIME
+<-  250-DSN
+<-  250 CHUNKING
+ -> STARTTLS
+<-  220 2.0.0 Ready to start TLS
+=== TLS started with cipher TLSv1.3:TLS_AES_256_GCM_SHA384:256
+=== TLS client certificate not requested and not sent
+=== TLS no client certificate set
+=== TLS peer[0]   subject=[/C=CO/ST=Bogota/L=Bogota/O=Empresa/OU=Redes/CN=relay.empresa.local]
+===               commonName=[relay.empresa.local], subjectAltName=[] notAfter=[2027-05-20T20:03:23Z]
+=== TLS peer certificate failed CA verification (self-signed certificate), failed host verification (using host 172.16.50.30 to verify)
+ ~> EHLO PC1-kali
+<~  250-relay.empresa.local
+<~  250-PIPELINING
+<~  250-SIZE 10240000
+<~  250-VRFY
+<~  250-ETRN
+<~  250-AUTH SCRAM-SHA-512 SCRAM-SHA-384 SCRAM-SHA-256 SCRAM-SHA-224 SCRAM-SHA-1 DIGEST-MD5 NTLM CRAM-MD5 PLAIN LOGIN
+<~  250-AUTH=SCRAM-SHA-512 SCRAM-SHA-384 SCRAM-SHA-256 SCRAM-SHA-224 SCRAM-SHA-1 DIGEST-MD5 NTLM CRAM-MD5 PLAIN LOGIN
+<~  250-ENHANCEDSTATUSCODES
+<~  250-8BITMIME
+<~  250-DSN
+<~  250 CHUNKING
+ ~> AUTH LOGIN
+<~  334 VXNlcm5hbWU6
+ ~> dXN1YXJpbzFAZW1wcmVzYS5sb2NhbA==
+<~  334 UGFzc3dvcmQ6
+ ~> dXNlcjFtYWlsMjAyNg==
+<~  235 2.7.0 Authentication successful
+ ~> MAIL FROM:<usuario1@empresa.local>
+<~  250 2.1.0 Ok
+ ~> RCPT TO:<usuario2@empresa.local>
+<~  250 2.1.5 Ok
+ ~> DATA
+<~  354 End data with <CR><LF>.<CR><LF>
+ ~> Date: Wed, 20 May 2026 20:06:39 +0000
+ ~> To: usuario2@empresa.local
+ ~> From: usuario1@empresa.local
+ ~> Subject: Prueba SMTP STARTTLS usuario1
+ ~> Message-Id: <20260520200639.000485@PC1-kali>
+ ~> X-Mailer: swaks v20240103.0 jetmore.org/john/code/swaks/
+ ~> 
+ ~> Correo enviado desde PC1 usando swaks, SMTP AUTH y STARTTLS.
+ ~> 
+ ~> 
+ ~> .
+<~  250 2.0.0 Ok: queued as 28FF13235B8
+ ~> QUIT
+<~  221 2.0.0 Bye
+=== Connection closed with remote host.

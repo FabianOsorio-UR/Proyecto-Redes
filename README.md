@@ -1,5 +1,3 @@
-
-=======
 # Infrastructure as Code: Firewall & Network Security
 
 Este repositorio contiene la definición y despliegue de una infraestructura de red segmentada mediante contenedores Docker, centrada en un **Firewall de Próxima Generación (fw-ubuntu)** basado en **nftables**.
@@ -241,4 +239,4 @@ El script `firewall/start.sh`:
 - El script `start.sh` del firewall detecta interfaces y genera reglas dinámicamente
 
 ### Credenciales
-- VNC Password: `password`main
+- VNC Password: `password`

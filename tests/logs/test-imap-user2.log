@@ -9,12 +9,12 @@ verify return:1
 a OK Logged in
 * FLAGS (\Answered \Flagged \Deleted \Seen \Draft)
 * OK [PERMANENTFLAGS (\Answered \Flagged \Deleted \Seen \Draft \*)] Flags permitted.
-* 63 EXISTS
-* 0 RECENT
+* 68 EXISTS
+* 2 RECENT
 * OK [UNSEEN 9] First unseen.
 * OK [UIDVALIDITY 1778984097] UIDs valid
-* OK [UIDNEXT 64] Predicted next UID
-b OK [READ-WRITE] Select completed (0.001 + 0.000 + 0.001 secs).
+* OK [UIDNEXT 69] Predicted next UID
+b OK [READ-WRITE] Select completed (0.009 + 0.000 + 0.009 secs).
 * 1 FETCH (ENVELOPE (NIL "Prueba 1 para usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
 * 2 FETCH (ENVELOPE (NIL "Prueba PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
 * 3 FETCH (ENVELOPE (NIL "Prueba final PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
@@ -78,6 +78,11 @@ b OK [READ-WRITE] Select completed (0.001 + 0.000 + 0.001 secs).
 * 61 FETCH (ENVELOPE ("Wed, 20 May 2026 23:56:22 +0000" "hola" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<feae999d-b9b9-40ed-b386-a47d41bbe62f@empresa.local>"))
 * 62 FETCH (ENVELOPE ("Wed, 20 May 2026 23:57:37 +0000" "skere" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<d6dfaf65-cdec-419b-a2d1-49e18a28ff01@empresa.local>"))
 * 63 FETCH (ENVELOPE ("Thu, 21 May 2026 00:01:56 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260521000156.003414@PC1-kali>"))
+* 64 FETCH (ENVELOPE ("Thu, 21 May 2026 02:17:24 +0000" "pruiebadani" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<c4b62233-4666-4d0f-aa36-bf3cc38d94a3@empresa.local>"))
+* 65 FETCH (ENVELOPE ("Thu, 21 May 2026 02:20:03 +0000" "dani" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<02e4c2ae-6783-4ce2-9ced-07f8dd23674f@empresa.local>"))
+* 66 FETCH (ENVELOPE ("Thu, 21 May 2026 02:23:24 +0000" "a" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<9e4c392a-ffdd-4579-95f2-8553fe815b53@empresa.local>"))
+* 67 FETCH (ENVELOPE ("Thu, 21 May 2026 02:28:47 +0000" "b" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<4b794fb4-c897-47e0-aae3-9fb355636339@empresa.local>"))
+* 68 FETCH (ENVELOPE ("Thu, 21 May 2026 02:31:46 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260521023146.002355@PC1-kali>"))
 c OK Fetch completed (0.001 + 0.000 secs).
 * BYE Logging out
 d OK Logout completed (0.001 + 0.000 secs).

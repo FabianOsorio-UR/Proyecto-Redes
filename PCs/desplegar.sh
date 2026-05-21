@@ -96,8 +96,6 @@ echo -e "${BLUE}--- Rutas PC2 ---${NC}"
 docker exec PC2 bash -c "ip route"
 docker exec PC2 bash -c "ip route | grep 254 && echo '[!] PC2 aun tiene ruta .254' || echo '[OK] PC2 sin rutas .254'"
 
-
-
 configure_thunderbird_profile() {
     CONTAINER="$1"
     EMAIL="$2"
@@ -112,17 +110,19 @@ set -e
 BASE_DIR='/root/.thunderbird'
 mkdir -p \"\$BASE_DIR\"
 
+# Si Thunderbird ya creo profiles.ini, detectar el perfil activo real.
+# Thunderbird a veces ignora default-release y usa un perfil tipo xxxxx.default-default.
 if [ -f \"\$BASE_DIR/profiles.ini\" ]; then
     ACTIVE_PROFILE=\$(awk '
-        /^\[Install/ {in_install=1; next}
-        /^\[/ && in_install {in_install=0}
+        /^\\[Install/ {in_install=1; next}
+        /^\\[/ && in_install {in_install=0}
         in_install && /^Default=/ {print substr(\$0,9)}
     ' \"\$BASE_DIR/profiles.ini\" | tail -n 1)
 
     if [ -z \"\$ACTIVE_PROFILE\" ]; then
         ACTIVE_PROFILE=\$(awk '
-            /^\[Profile/ {in_profile=1; path=\"\"; def=\"\"; next}
-            /^\[/ && in_profile {
+            /^\\[Profile/ {in_profile=1; path=\"\"; def=\"\"; next}
+            /^\\[/ && in_profile {
                 if (def==\"1\" && path!=\"\") print path
                 in_profile=0
             }
@@ -144,6 +144,7 @@ fi
 PROFILE_DIR=\"\$BASE_DIR/\$ACTIVE_PROFILE\"
 mkdir -p \"\$PROFILE_DIR\"
 
+# Forzar que Thunderbird use el perfil activo detectado.
 cat > \"\$BASE_DIR/profiles.ini\" <<EOF
 [Profile0]
 Name=default-release
@@ -160,6 +161,7 @@ Default=\$ACTIVE_PROFILE
 Locked=1
 EOF
 
+# Escribir configuracion completa en el perfil que Thunderbird realmente usa.
 cat > \"\$PROFILE_DIR/prefs.js\" <<EOF
 user_pref(\"mail.account.account1.identities\", \"id1\");
 user_pref(\"mail.account.account1.server\", \"server1\");
@@ -203,10 +205,16 @@ user_pref(\"mailnews.start_page.enabled\", false);
 user_pref(\"app.update.enabled\", false);
 EOF
 
+# Limpiar cache IMAP local para evitar buzones trabados.
+rm -rf \"\$PROFILE_DIR/ImapMail\" || true
+
 chown -R root:root \"\$BASE_DIR\"
-echo \"[OK] Perfil Thunderbird configurado en \$PROFILE_DIR para $EMAIL\"
+
+echo \"[OK] Thunderbird configurado en \$PROFILE_DIR para $EMAIL\"
 "
 }
+
+
 echo -e "${GREEN}[✔] Preconfigurando cuentas de Thunderbird...${NC}"
 
 configure_thunderbird_profile \

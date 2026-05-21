@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+ip route del default || true
+ip route add default via 172.16.50.1 dev eth0
 
 # DNS primario interno  : 192.168.100.20  
 # DNS secundario externo: 172.16.50.20    

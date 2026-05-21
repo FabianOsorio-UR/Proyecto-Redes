@@ -27,6 +27,7 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     libnss3-tools \
     firefox \
+    traceroute \
     && rm -rf /var/lib/apt/lists/*
 
 # herramientas correo

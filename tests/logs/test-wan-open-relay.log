@@ -1,7 +1,7 @@
 === Trying 172.16.50.30:25...
 === Connected to 172.16.50.30.
 <-  220 relay.empresa.local ESMTP Postfix
- -> EHLO 7dd522f0c6da
+ -> EHLO cbf1bd1b3634
 <-  250-relay.empresa.local
 <-  250-PIPELINING
 <-  250-SIZE 10240000

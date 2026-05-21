@@ -96,7 +96,8 @@ echo -e "${BLUE}--- Rutas PC2 ---${NC}"
 docker exec PC2 bash -c "ip route"
 docker exec PC2 bash -c "ip route | grep 254 && echo '[!] PC2 aun tiene ruta .254' || echo '[OK] PC2 sin rutas .254'"
 
-}
+
+
 configure_thunderbird_profile() {
     CONTAINER="$1"
     EMAIL="$2"

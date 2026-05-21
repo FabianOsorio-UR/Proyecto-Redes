@@ -1,7 +1,7 @@
 === Trying 172.16.50.30:25...
 === Connected to 172.16.50.30.
 <-  220 relay.empresa.local ESMTP Postfix
- -> EHLO 7dd522f0c6da
+ -> EHLO cbf1bd1b3634
 <-  250-relay.empresa.local
 <-  250-PIPELINING
 <-  250-SIZE 10240000
@@ -18,18 +18,18 @@
 <-  250 2.1.5 Ok
  -> DATA
 <-  354 End data with <CR><LF>.<CR><LF>
- -> Date: Wed, 20 May 2026 20:19:07 +0000
+ -> Date: Thu, 21 May 2026 00:03:03 +0000
  -> To: usuario1@empresa.local
  -> From: alguien@externo.com
  -> Subject: Prueba WAN valida
- -> Message-Id: <20260520201907.000652@7dd522f0c6da>
+ -> Message-Id: <20260521000303.000655@cbf1bd1b3634>
  -> X-Mailer: swaks v20201014.0 jetmore.org/john/code/swaks/
  -> 
  -> Correo externo valido hacia usuario interno.
  -> 
  -> 
  -> .
-<-  250 2.0.0 Ok: queued as E55B13235E4
+<-  250 2.0.0 Ok: queued as AC15C3C103C
  -> QUIT
 <-  221 2.0.0 Bye
 === Connection closed with remote host.

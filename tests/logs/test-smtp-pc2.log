@@ -1,0 +1,58 @@
+=== Trying 172.16.50.30:587...
+=== Connected to 172.16.50.30.
+<-  220 relay.empresa.local ESMTP Postfix
+ -> EHLO PC2-ubuntu
+<-  250-relay.empresa.local
+<-  250-PIPELINING
+<-  250-SIZE 10240000
+<-  250-VRFY
+<-  250-ETRN
+<-  250-STARTTLS
+<-  250-ENHANCEDSTATUSCODES
+<-  250-8BITMIME
+<-  250-DSN
+<-  250 CHUNKING
+ -> STARTTLS
+<-  220 2.0.0 Ready to start TLS
+=== TLS started with cipher TLSv1.3:TLS_AES_256_GCM_SHA384:256
+=== TLS no local certificate set
+=== TLS peer DN="/C=CO/ST=Bogota/L=Bogota/O=Empresa/OU=Redes/CN=relay.empresa.local"
+ ~> EHLO PC2-ubuntu
+<~  250-relay.empresa.local
+<~  250-PIPELINING
+<~  250-SIZE 10240000
+<~  250-VRFY
+<~  250-ETRN
+<~  250-AUTH SCRAM-SHA-512 SCRAM-SHA-384 SCRAM-SHA-256 SCRAM-SHA-224 SCRAM-SHA-1 DIGEST-MD5 NTLM CRAM-MD5 PLAIN LOGIN
+<~  250-AUTH=SCRAM-SHA-512 SCRAM-SHA-384 SCRAM-SHA-256 SCRAM-SHA-224 SCRAM-SHA-1 DIGEST-MD5 NTLM CRAM-MD5 PLAIN LOGIN
+<~  250-ENHANCEDSTATUSCODES
+<~  250-8BITMIME
+<~  250-DSN
+<~  250 CHUNKING
+ ~> AUTH LOGIN
+<~  334 VXNlcm5hbWU6
+ ~> dXN1YXJpbzJAZW1wcmVzYS5sb2NhbA==
+<~  334 UGFzc3dvcmQ6
+ ~> dXNlcjJtYWlsMjAyNg==
+<~  235 2.7.0 Authentication successful
+ ~> MAIL FROM:<usuario2@empresa.local>
+<~  250 2.1.0 Ok
+ ~> RCPT TO:<usuario1@empresa.local>
+<~  250 2.1.5 Ok
+ ~> DATA
+<~  354 End data with <CR><LF>.<CR><LF>
+ ~> Date: Thu, 21 May 2026 02:31:47 +0000
+ ~> To: usuario1@empresa.local
+ ~> From: usuario2@empresa.local
+ ~> Subject: Prueba SMTP STARTTLS usuario2
+ ~> Message-Id: <20260521023147.001732@PC2-ubuntu>
+ ~> X-Mailer: swaks v20201014.0 jetmore.org/john/code/swaks/
+ ~> 
+ ~> Correo enviado desde PC2 usando swaks, SMTP AUTH y STARTTLS.
+ ~> 
+ ~> 
+ ~> .
+<~  250 2.0.0 Ok: queued as C9AA51C0436
+ ~> QUIT
+<~  221 2.0.0 Bye
+=== Connection closed with remote host.

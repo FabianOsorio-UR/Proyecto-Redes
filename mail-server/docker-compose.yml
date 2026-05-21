@@ -8,12 +8,14 @@ services:
       - NET_ADMIN
     volumes:
       - mail_data:/home
+      - mail_server_dovecot_certs:/etc/dovecot/certs
     networks:
       DMZ_Priv:
         ipv4_address: 192.168.100.40
 
 volumes:
   mail_data:
+  mail_server_dovecot_certs:
 
 networks:
   DMZ_Priv:

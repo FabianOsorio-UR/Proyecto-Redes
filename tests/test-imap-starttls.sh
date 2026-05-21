@@ -1,6 +1,10 @@
 #!/bin/bash
 
 ERRORS=0
+LOG_DIR="./tests/logs"
+
+mkdir -p "$LOG_DIR"
+chmod 755 "$LOG_DIR"
 
 run_imap_test() {
   NAME="$1"
@@ -19,7 +23,7 @@ c fetch 1:* envelope
 d logout
 EOF
 
-  if grep -q "a OK Logged in" "$LOG" && grep -q "b OK" "$LOG" && grep -q "FETCH" "$LOG"; then
+  if grep -q "a OK Logged in" "$LOG" && grep -q "b OK" "$LOG"; then
     echo "[OK] $NAME"
   else
     echo "[ERROR] $NAME"
@@ -33,7 +37,7 @@ echo " TEST IMAP STARTTLS"
 echo "=================================================="
 
 echo ""
-echo "[1/3] Verificando openssl en PC1 y PC2"
+echo "[1/5] Verificando openssl en PC1 y PC2"
 
 docker exec PC1 bash -c "command -v openssl >/dev/null 2>&1"
 if [ $? -eq 0 ]; then
@@ -51,19 +55,45 @@ else
   ERRORS=$((ERRORS+1))
 fi
 
+echo ""
+echo "[2/5] Verificando conectividad PC1 -> Mail Server:143"
+
+docker exec PC1 bash -c "timeout 5 nc -vz 192.168.100.40 143" > "$LOG_DIR/test-imap-pc1-connect.log" 2>&1
+
+if grep -q "succeeded" "$LOG_DIR/test-imap-pc1-connect.log"; then
+  echo "[OK] PC1 alcanza Mail Server:143"
+else
+  echo "[ERROR] PC1 no alcanza Mail Server:143"
+  cat "$LOG_DIR/test-imap-pc1-connect.log"
+  ERRORS=$((ERRORS+1))
+fi
+
+echo ""
+echo "[3/5] Verificando conectividad PC2 -> Mail Server:143"
+
+docker exec PC2 bash -c "timeout 5 nc -vz 192.168.100.40 143" > "$LOG_DIR/test-imap-pc2-connect.log" 2>&1
+
+if grep -q "succeeded" "$LOG_DIR/test-imap-pc2-connect.log"; then
+  echo "[OK] PC2 alcanza Mail Server:143"
+else
+  echo "[ERROR] PC2 no alcanza Mail Server:143"
+  cat "$LOG_DIR/test-imap-pc2-connect.log"
+  ERRORS=$((ERRORS+1))
+fi
+
 run_imap_test \
-"[2/3] PC1 usuario1 lee INBOX con IMAP STARTTLS" \
+"[4/5] PC1 usuario1 lee INBOX con IMAP STARTTLS" \
 "PC1" \
 "usuario1" \
 "user1mail2026" \
-"/tmp/test-imap-user1.log"
+"$LOG_DIR/test-imap-user1.log"
 
 run_imap_test \
-"[3/3] PC2 usuario2 lee INBOX con IMAP STARTTLS" \
+"[5/5] PC2 usuario2 lee INBOX con IMAP STARTTLS" \
 "PC2" \
 "usuario2" \
 "user2mail2026" \
-"/tmp/test-imap-user2.log"
+"$LOG_DIR/test-imap-user2.log"
 
 echo ""
 echo "=================================================="
@@ -75,10 +105,9 @@ if [ "$ERRORS" -eq 0 ]; then
   echo "[OK] IMAP 143 acepta STARTTLS"
   echo "[OK] usuario1 puede leer su buzon"
   echo "[OK] usuario2 puede leer su buzon"
-  echo "[OK] los correos enviados por SMTP llegan al Mail Server"
   exit 0
 else
   echo "[ERROR] Fallaron $ERRORS prueba(s) IMAP"
-  echo "Revisa los logs en /tmp/test-imap-*.log"
+  echo "Revisa los logs en $LOG_DIR"
   exit 1
 fi

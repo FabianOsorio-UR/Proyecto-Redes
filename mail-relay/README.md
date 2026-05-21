@@ -1,12 +1,12 @@
 # Mail Relay - Proyecto de Redes de Computadores
 
-Este componente implementa un **relay de correo SMTP seguro** usando Postfix dentro de un contenedor Docker.
+Este componente implementa el **relay de correo SMTP** del laboratorio usando Postfix dentro de un contenedor Docker.
 
-Su función principal es recibir correos enviados desde los equipos de la LAN mediante **SMTP Submission autenticado en el puerto 587/TCP con STARTTLS obligatorio**, validar la identidad del remitente y reenviar los mensajes hacia el servidor de correo interno ubicado en la DMZ privada.
+Su función principal es recibir correos enviados desde los equipos de la LAN mediante **SMTP Submission autenticado en el puerto 587/TCP con STARTTLS obligatorio**, validar la identidad del remitente y reenviar los mensajes válidos hacia el Mail Server interno ubicado en la DMZ privada.
 
 El relay también recibe correo externo desde la WAN por SMTP 25/TCP, pero bajo políticas restrictivas para evitar spoofing del dominio interno y evitar que el servidor funcione como open relay.
 
-El relay no almacena buzones de usuarios. Su objetivo es actuar como intermediario seguro entre clientes internos, redes externas y el Mail Server interno.
+El relay **no almacena buzones de usuarios**. Su objetivo es actuar como intermediario seguro entre clientes internos, redes externas y el Mail Server interno.
 
 Este componente forma parte de una infraestructura segmentada con firewall central, donde el tráfico entre zonas está controlado bajo una política restrictiva.
 
@@ -18,20 +18,21 @@ El `mail-relay` representa el punto intermedio para el envío y recepción contr
 
 Este servidor:
 
-- Recibe conexiones SMTP autenticadas en el puerto 587/TCP desde los PCs de la LAN.
+- Recibe conexiones SMTP autenticadas en el puerto 587/TCP desde PC1 y PC2.
 - Exige STARTTLS antes de permitir autenticación SMTP.
 - Exige autenticación SMTP antes de aceptar correos de usuarios internos.
 - Valida que cada usuario autenticado solo pueda enviar con su propio remitente.
 - Recibe correo externo desde WAN por SMTP 25/TCP.
 - Bloquea remitentes internos `@empresa.local` cuando llegan desde SMTP 25 sin autenticación.
 - Evita funcionar como open relay hacia dominios externos no autorizados.
-- Reenvía los correos dirigidos al dominio `empresa.local` hacia el Mail Server interno `192.168.100.40:25`.
+- Reenvía los correos dirigidos a `empresa.local` hacia el Mail Server interno.
 - No almacena buzones locales de usuarios.
 - No expone IMAP.
 - No crea buzones finales.
 - Se ubica en la DMZ pública.
 - Se comunica con el Mail Server atravesando el firewall.
-- Usa rutas explícitas para enviar tráfico hacia otras redes mediante el firewall.
+- Fuerza su ruta default para que el tráfico salga por el firewall y no por el gateway Docker `.254`.
+- Trabaja junto con la configuración persistente y automática de Thunderbird en PC1 y PC2.
 
 ---
 
@@ -45,16 +46,16 @@ Este servidor:
 | Servicio principal | Postfix |
 | Autenticación SMTP | SASL |
 | Cifrado SMTP Submission | STARTTLS |
-| Zona | DMZ Pública |
+| Zona | DMZ pública |
 | Red Docker | `firewall_dmz_pub_net` |
 | IP asignada | `172.16.50.30` |
 | Red lógica | `172.16.50.0/24` |
 | Gateway lógico | `172.16.50.1` |
-| Gateway Docker | `172.16.50.254` |
+| Gateway Docker evitado | `172.16.50.254` |
 | Dominio de correo | `empresa.local` |
-| Puerto SMTP público | `25/TCP` |
-| Puerto SMTP Submission | `587/TCP` |
-| Servidor destino | `192.168.100.40:25` |
+| SMTP público | `25/TCP` |
+| SMTP Submission | `587/TCP` |
+| Mail Server destino | `192.168.100.40:25` |
 
 ---
 
@@ -102,14 +103,14 @@ LAN: 220.200.20.0/24
         v
 Mail Relay
 172.16.50.30
-DMZ Pública
+DMZ pública
         |
         | SMTP interno
         | TCP/25
         v
 Mail Server
 192.168.100.40
-DMZ Privada
+DMZ privada
         |
         v
 Buzón del usuario
@@ -128,7 +129,7 @@ Mail Relay -> Mail Server:25
 
 ## 5. Flujo esperado de correo externo
 
-El relay también permite recibir correo externo desde la WAN hacia usuarios internos del dominio `empresa.local`.
+El relay permite recibir correo externo desde la WAN hacia usuarios internos del dominio `empresa.local`.
 
 ```text
 WAN
@@ -139,24 +140,24 @@ WAN
         v
 Mail Relay
 172.16.50.30
-DMZ Pública
+DMZ pública
         |
         | SMTP interno
         | TCP/25
         v
 Mail Server
 192.168.100.40
-DMZ Privada
+DMZ privada
 ```
 
-Este flujo permite que un remitente externo envíe correo hacia usuarios internos:
+Ejemplos permitidos:
 
 ```text
 alguien@externo.com -> usuario1@empresa.local
 alguien@externo.com -> usuario2@empresa.local
 ```
 
-Sin embargo, el relay bloquea:
+Ejemplos bloqueados:
 
 ```text
 MAIL FROM:<usuario1@empresa.local> desde WAN
@@ -172,10 +173,10 @@ Esto evita spoofing del dominio interno y evita open relay.
 
 Usuarios configurados para autenticación SMTP en el relay:
 
-```text
-usuario1@empresa.local / user1mail2026
-usuario2@empresa.local / user2mail2026
-```
+| Usuario SMTP | Contraseña |
+|---|---|
+| `usuario1@empresa.local` | `user1mail2026` |
+| `usuario2@empresa.local` | `user2mail2026` |
 
 Política anti-spoofing aplicada:
 
@@ -187,11 +188,11 @@ usuario2@empresa.local solo puede enviar como usuario2@empresa.local
 Comportamiento esperado:
 
 ```text
-usuario1 autenticado + MAIL FROM:<usuario1@empresa.local>  -> permitido
-usuario1 autenticado + MAIL FROM:<usuario2@empresa.local>  -> rechazado
+usuario1 autenticado + MAIL FROM:<usuario1@empresa.local> -> permitido
+usuario1 autenticado + MAIL FROM:<usuario2@empresa.local> -> rechazado
 
-usuario2 autenticado + MAIL FROM:<usuario2@empresa.local>  -> permitido
-usuario2 autenticado + MAIL FROM:<usuario1@empresa.local>  -> rechazado
+usuario2 autenticado + MAIL FROM:<usuario2@empresa.local> -> permitido
+usuario2 autenticado + MAIL FROM:<usuario1@empresa.local> -> rechazado
 ```
 
 ---
@@ -203,7 +204,7 @@ En la versión final se fortaleció el relay con las siguientes mejoras:
 ```text
 [OK] Se eliminaron contraseñas débiles tipo 1234.
 [OK] Se agregaron contraseñas de mayor longitud.
-[OK] SMTP Submission 587 ahora exige STARTTLS.
+[OK] SMTP Submission 587 exige STARTTLS.
 [OK] SMTP AUTH solo aparece después de activar STARTTLS.
 [OK] Se mantiene SASL para autenticación.
 [OK] Se mantiene anti-spoofing entre usuarios internos.
@@ -214,24 +215,25 @@ En la versión final se fortaleció el relay con las siguientes mejoras:
 [OK] Se bloquea open relay.
 [OK] Las pruebas SMTP principales se migraron de Telnet a swaks.
 [OK] Thunderbird puede usarse como cliente gráfico.
+[OK] Thunderbird queda persistente en PC1 y PC2.
+[OK] Thunderbird queda preconfigurado automáticamente en PC1 y PC2.
+[OK] El tráfico del relay sale por el firewall y no por el gateway Docker .254.
 ```
 
 ---
 
-## 8. Elementos que se quitaron o reemplazaron
-
-Durante el hardening se eliminaron o reemplazaron prácticas inseguras o menos adecuadas:
+## 8. Elementos reemplazados
 
 | Antes | Ahora |
 |---|---|
 | Contraseñas `1234` | Contraseñas `user1mail2026` y `user2mail2026` |
 | SMTP AUTH por 587 sin cifrado | SMTP AUTH por 587 con STARTTLS obligatorio |
 | `submission/inet/smtpd_tls_security_level=none` | `submission/inet/smtpd_tls_security_level=encrypt` |
-| Pruebas SMTP manuales principales con Telnet | Pruebas automatizadas con `swaks` |
+| Pruebas SMTP manuales principales con Telnet | Pruebas automatizadas con swaks |
 | `mynetworks` confiando en LAN/WAN | `mynetworks = 127.0.0.0/8` |
 | AUTH visible antes de cifrar | AUTH solo disponible después de STARTTLS |
 | WAN potencialmente abusando del relay | Bloqueo de spoofing y open relay |
-| Documentación con credenciales antiguas | Documentación con credenciales actualizadas |
+| Configuración manual repetitiva de Thunderbird | Preconfiguración automática y persistente en PC1/PC2 |
 
 Telnet ya no se usa como prueba principal de SMTP porque no valida cómodamente STARTTLS y autenticación moderna. Se conserva solo como herramienta auxiliar de diagnóstico si se requiere observar banners o conectividad básica.
 
@@ -260,7 +262,6 @@ Esto permite:
 - Controlar mediante firewall qué tráfico puede cruzar entre zonas.
 - Reducir la superficie de exposición del Mail Server.
 - Facilitar diagnóstico por capas.
-- Mantener el Mail Server en una zona más protegida.
 
 ---
 
@@ -277,7 +278,6 @@ Esto permite:
 | LAN -> Mail Server TCP/143 | Permitido |
 | WAN -> Mail Server TCP/25 | Bloqueado |
 | WAN -> Mail Server TCP/143 | Bloqueado |
-| Mail Relay -> Mail Server TCP/143 | No necesario |
 
 ---
 
@@ -316,12 +316,6 @@ Debe eliminarse o comentarse cualquier regla que permita SMTP 25 directo desde l
 # ip saddr $LAN_NET ip daddr $MAIL_RELAY tcp dport 25 accept
 ```
 
-También debe mantenerse bloqueado el flujo directo desde los PCs hacia el Mail Server por SMTP:
-
-```text
-PC1 / PC2 -X-> Mail Server:25
-```
-
 Con esta política, el envío queda obligado a pasar por:
 
 ```text
@@ -339,7 +333,8 @@ mail-relay/
 ├── docker-compose.yml
 ├── README.md
 ├── postfix/
-│   └── main.cf
+│   ├── main.cf
+│   └── transport
 └── scripts/
     └── start.sh
 ```
@@ -349,6 +344,7 @@ mail-relay/
 | `Dockerfile` | Construye la imagen del relay |
 | `docker-compose.yml` | Define el contenedor, red e IP fija |
 | `postfix/main.cf` | Configuración principal de Postfix |
+| `postfix/transport` | Tabla base de transporte del dominio |
 | `scripts/start.sh` | Configura rutas, SASL, STARTTLS, submission, anti-spoofing y arranca servicios |
 | `README.md` | Documentación del componente |
 
@@ -368,7 +364,7 @@ Paquetes instalados:
 | `openssl` | Generación de certificados autofirmados para STARTTLS |
 | `iputils-ping` | Pruebas ICMP |
 | `telnet` | Diagnóstico manual básico |
-| `netcat-openbsd` | Pruebas de puertos TCP con `nc` |
+| `netcat-openbsd` | Pruebas de puertos TCP con nc |
 | `iproute2` | Configuración y revisión de rutas |
 | `procps` | Inspección de procesos |
 | `rsyslog` | Logs en `/var/log/mail.log` |
@@ -394,9 +390,10 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean
 
 COPY postfix/main.cf /etc/postfix/main.cf
+COPY postfix/transport /etc/postfix/transport
 COPY scripts/start.sh /usr/local/bin/start.sh
 
-RUN chmod +x /usr/local/bin/start.sh
+RUN postmap /etc/postfix/transport && chmod +x /usr/local/bin/start.sh
 
 EXPOSE 25 587
 
@@ -433,58 +430,26 @@ maillog_file = /var/log/mail.log
 
 El relay no debe tratar `empresa.local` como destino local, porque no almacena buzones. Solo reenvía hacia el Mail Server.
 
-La configuración de seguridad crítica se aplica en tiempo de arranque desde `scripts/start.sh`, para garantizar que las tablas, certificados y usuarios SASL existan dentro del contenedor.
-
 ---
 
-## 15. Parámetros principales de Postfix
+## 15. Tabla de transporte
 
-### 15.1 `myhostname`
+Archivo esperado:
 
-```conf
-myhostname = relay.empresa.local
+```text
+/etc/postfix/transport
 ```
 
-Define el nombre completo del relay.
-
-### 15.2 `mydomain`
-
-```conf
-mydomain = empresa.local
-```
-
-Define el dominio usado en el laboratorio.
-
-### 15.3 `mydestination`
-
-```conf
-mydestination = localhost
-```
-
-Indica que el relay no debe tratar `empresa.local` como dominio local.
-
-Esto es importante porque el relay no almacena buzones. Solo reenvía correos hacia el servidor interno.
-
-### 15.4 `relay_domains`
-
-```conf
-relay_domains = empresa.local
-```
-
-Indica que el relay está autorizado para reenviar correos destinados al dominio `empresa.local`.
-
-### 15.5 `transport_maps`
-
-```conf
-transport_maps = hash:/etc/postfix/transport
-```
-
-Indica que Postfix debe usar una tabla de transporte para saber a dónde reenviar los correos.
-
-La tabla de transporte debe apuntar el dominio `empresa.local` hacia el Mail Server interno:
+Contenido esperado:
 
 ```text
 empresa.local smtp:[192.168.100.40]:25
+```
+
+Esta regla significa:
+
+```text
+Todo correo dirigido a empresa.local debe reenviarse por SMTP al servidor 192.168.100.40 en el puerto 25.
 ```
 
 Después de crear o modificar esta tabla, debe ejecutarse:
@@ -492,73 +457,6 @@ Después de crear o modificar esta tabla, debe ejecutarse:
 ```bash
 postmap /etc/postfix/transport
 ```
-
-### 15.6 `mynetworks`
-
-Configuración final:
-
-```conf
-mynetworks = 127.0.0.0/8
-```
-
-El relay no debe confiar automáticamente en LAN ni WAN.
-
-Esto obliga a que los usuarios internos usen SMTP Submission 587 con autenticación, y evita que hosts no autenticados puedan abusar del puerto 25.
-
-### 15.7 `smtpd_relay_restrictions`
-
-Configuración final:
-
-```conf
-smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination
-```
-
-Permite relay únicamente a usuarios autenticados o hacia destinos autorizados.
-
-### 15.8 `smtpd_sender_login_maps`
-
-```conf
-smtpd_sender_login_maps = hash:/etc/postfix/sender_login_maps
-```
-
-Asocia cada dirección de remitente con el usuario autenticado que tiene permiso de usarla.
-
-Contenido esperado:
-
-```text
-usuario1@empresa.local usuario1@empresa.local
-usuario2@empresa.local usuario2@empresa.local
-```
-
-### 15.9 `reject_sender_login_mismatch`
-
-```conf
-submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch
-```
-
-Evita que un usuario autenticado use una dirección de remitente que no le pertenece.
-
-Ejemplo:
-
-```text
-AUTH usuario1@empresa.local
-MAIL FROM:<usuario2@empresa.local>
-```
-
-Resultado esperado:
-
-```text
-553 5.7.1 Sender address rejected: not owned by user usuario1@empresa.local
-```
-
-### 15.10 `smtpd_delay_reject`
-
-```conf
-smtpd_delay_reject = no
-submission/inet/smtpd_delay_reject=no
-```
-
-Hace que el rechazo por remitente incorrecto ocurra inmediatamente en el comando `MAIL FROM`, en lugar de esperar hasta `RCPT TO`.
 
 ---
 
@@ -600,43 +498,7 @@ En producción se recomienda usar certificados emitidos por una autoridad certif
 
 ---
 
-## 17. Tabla de transporte
-
-Archivo esperado:
-
-```text
-/etc/postfix/transport
-```
-
-Contenido esperado:
-
-```text
-empresa.local smtp:[192.168.100.40]:25
-```
-
-Esta regla significa:
-
-```text
-Todo correo dirigido a empresa.local debe reenviarse por SMTP al servidor 192.168.100.40 en el puerto 25.
-```
-
-Después de crear el archivo, se debe generar la base de datos correspondiente:
-
-```bash
-postmap /etc/postfix/transport
-```
-
-Esto crea:
-
-```text
-/etc/postfix/transport.db
-```
-
-Postfix usa esta base para hacer el enrutamiento del correo.
-
----
-
-## 18. Mapa anti-spoofing de remitentes
+## 17. Mapa anti-spoofing de remitentes
 
 Archivo esperado:
 
@@ -657,17 +519,11 @@ Después de crear el archivo, se debe generar la base de datos correspondiente:
 postmap /etc/postfix/sender_login_maps
 ```
 
-Esto crea:
-
-```text
-/etc/postfix/sender_login_maps.db
-```
-
 Este mapa es usado por Postfix para validar que el usuario autenticado coincida con el remitente declarado en `MAIL FROM`.
 
 ---
 
-## 19. Bloqueo de spoofing desde WAN
+## 18. Bloqueo de spoofing desde WAN
 
 El puerto 25/TCP permite recibir correo externo hacia usuarios internos, pero no debe permitir que un host externo finja ser del dominio interno.
 
@@ -703,7 +559,7 @@ No se aceptan remitentes internos por SMTP 25 sin autenticacion
 
 ---
 
-## 20. Script de arranque
+## 19. Script de arranque
 
 Archivo:
 
@@ -713,129 +569,36 @@ scripts/start.sh
 
 El script de arranque cumple las siguientes funciones:
 
-1. Agrega rutas hacia las demás redes mediante el firewall.
-2. Prepara `/var/log/mail.log`.
-3. Crea la tabla de transporte hacia el Mail Server.
-4. Configura SASL para autenticación SMTP.
-5. Crea los usuarios SASL con contraseñas actualizadas.
-6. Configura `sender_login_maps`.
-7. Genera certificado autofirmado para STARTTLS.
-8. Configura TLS global en Postfix.
-9. Habilita el servicio `submission` en el puerto 587.
-10. Exige STARTTLS en SMTP Submission.
-11. Activa restricciones anti-spoofing.
-12. Bloquea spoofing del dominio interno desde SMTP 25.
-13. Evita open relay.
-14. Inicia `rsyslog` y `postfix`.
+- Elimina la ruta default automática de Docker.
+- Configura la ruta default del relay por el firewall `172.16.50.1`.
+- Prepara `/var/log/mail.log`.
+- Crea la tabla de transporte hacia el Mail Server.
+- Configura SASL para autenticación SMTP.
+- Crea los usuarios SASL con contraseñas actualizadas.
+- Configura `sender_login_maps`.
+- Genera certificado autofirmado para STARTTLS.
+- Configura TLS global en Postfix.
+- Habilita el servicio Submission en el puerto 587.
+- Exige STARTTLS en SMTP Submission.
+- Activa restricciones anti-spoofing.
+- Bloquea spoofing del dominio interno desde SMTP 25.
+- Evita open relay.
+- Inicia `rsyslog` y `postfix`.
 
-Contenido esperado:
+Inicio esperado del script:
 
 ```bash
 #!/bin/bash
 
-ip route add 192.168.100.0/24 via 172.16.50.1 || true
-ip route add 220.200.20.0/24 via 172.16.50.1 || true
-ip route add 10.38.32.0/24 via 172.16.50.1 || true
+ip route del default || true
+ip route add default via 172.16.50.1 dev eth0 || true
+```
 
-touch /var/log/mail.log
-chmod 666 /var/log/mail.log
+Esta configuración reemplaza el uso del gateway Docker `.254` por el firewall real de la DMZ pública.
 
-# Transporte hacia el Mail Server interno
-echo "empresa.local smtp:[192.168.100.40]:25" > /etc/postfix/transport
-postmap /etc/postfix/transport
+Final esperado del script:
 
-# Configuracion SASL para SMTP autenticado
-mkdir -p /etc/sasl2
-
-cat > /etc/sasl2/smtpd.conf <<EOF
-pwcheck_method: auxprop
-auxprop_plugin: sasldb
-mech_list: PLAIN LOGIN
-sasldb_path: /etc/sasldb2
-EOF
-
-rm -f /etc/sasldb2
-
-echo "user1mail2026" | saslpasswd2 -p -c -u empresa.local usuario1
-echo "user2mail2026" | saslpasswd2 -p -c -u empresa.local usuario2
-
-chown root:postfix /etc/sasldb2
-chmod 640 /etc/sasldb2
-
-# Mapa usuario autenticado -> remitente permitido
-cat > /etc/postfix/sender_login_maps <<EOF
-usuario1@empresa.local usuario1@empresa.local
-usuario2@empresa.local usuario2@empresa.local
-EOF
-
-postmap /etc/postfix/sender_login_maps
-
-# Certificado autofirmado para STARTTLS SMTP
-mkdir -p /etc/postfix/certs
-
-if [ ! -f /etc/postfix/certs/relay.crt ] || [ ! -f /etc/postfix/certs/relay.key ]; then
-    openssl req -x509 -nodes -newkey rsa:2048 \
-      -keyout /etc/postfix/certs/relay.key \
-      -out /etc/postfix/certs/relay.crt \
-      -days 365 \
-      -subj "/C=CO/ST=Bogota/L=Bogota/O=Empresa/OU=Redes/CN=relay.empresa.local"
-fi
-
-chmod 600 /etc/postfix/certs/relay.key
-chmod 644 /etc/postfix/certs/relay.crt
-
-# Configuracion TLS global de Postfix
-postconf -e "smtpd_tls_cert_file = /etc/postfix/certs/relay.crt"
-postconf -e "smtpd_tls_key_file = /etc/postfix/certs/relay.key"
-postconf -e "smtpd_tls_security_level = may"
-postconf -e "smtpd_tls_auth_only = yes"
-postconf -e "smtpd_tls_loglevel = 1"
-
-# Dominio SASL y control de remitentes
-postconf -e "smtpd_sasl_local_domain = empresa.local"
-postconf -e "smtpd_sender_login_maps = hash:/etc/postfix/sender_login_maps"
-postconf -e "smtpd_delay_reject = no"
-
-# Bloqueo de spoofing del dominio interno desde SMTP 25 sin autenticacion
-cat > /etc/postfix/reject_internal_senders.regexp <<'EOF'
-/^.*@empresa\.local$/ REJECT No se aceptan remitentes internos por SMTP 25 sin autenticacion
-EOF
-
-# El relay no debe confiar en LAN ni WAN para SMTP 25
-postconf -e 'mynetworks = 127.0.0.0/8'
-
-# Evita open relay: solo permite destinos autorizados o usuarios autenticados
-postconf -e 'smtpd_relay_restrictions = permit_sasl_authenticated, reject_unauth_destination'
-
-# Reglas globales para SMTP 25:
-# - bloquea remitentes @empresa.local sin autenticacion
-# - rechaza remitentes mal formados
-# - rechaza dominios de remitente desconocidos
-postconf -e 'smtpd_sender_restrictions = check_sender_access regexp:/etc/postfix/reject_internal_senders.regexp,reject_non_fqdn_sender,reject_unknown_sender_domain'
-postconf -e 'smtpd_recipient_restrictions = reject_unauth_destination'
-postconf -e 'smtpd_delay_reject = no'
-
-# Habilitar SMTP Submission 587
-postconf -M submission/inet="submission inet n - n - - smtpd"
-
-# Reglas especificas para SMTP Submission 587:
-# - exige STARTTLS
-# - exige autenticacion
-# - valida que el usuario autenticado coincida con el MAIL FROM
-# - permite enviar solo si esta autenticado
-postconf -P "submission/inet/syslog_name=postfix/submission"
-postconf -P "submission/inet/smtpd_tls_security_level=encrypt"
-postconf -P "submission/inet/smtpd_tls_auth_only=yes"
-postconf -P "submission/inet/smtpd_sasl_auth_enable=yes"
-postconf -P "submission/inet/smtpd_sasl_type=cyrus"
-postconf -P "submission/inet/smtpd_sasl_path=smtpd"
-postconf -P "submission/inet/smtpd_sasl_security_options=noanonymous"
-postconf -P "submission/inet/broken_sasl_auth_clients=yes"
-postconf -P "submission/inet/smtpd_sender_login_maps=hash:/etc/postfix/sender_login_maps"
-postconf -P "submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch"
-postconf -P "submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject"
-postconf -P "submission/inet/smtpd_delay_reject=no"
-
+```bash
 service rsyslog start
 service postfix start
 
@@ -844,7 +607,7 @@ tail -f /var/log/mail.log
 
 ---
 
-## 21. ¿Por qué se agregan rutas manualmente?
+## 20. ¿Por qué se modifica la ruta default?
 
 Docker usa su propio gateway en la red DMZ pública:
 
@@ -858,25 +621,35 @@ Pero en la arquitectura del laboratorio el gateway legítimo es el firewall:
 172.16.50.1
 ```
 
-Por eso el contenedor agrega rutas explícitas para enviar tráfico a otras redes usando el firewall y no el gateway Docker.
+Por eso el contenedor elimina la ruta default automática y agrega:
 
-| Destino | Siguiente salto | Motivo |
-|---|---|---|
-| `192.168.100.0/24` | `172.16.50.1` | Llegar al Mail Server en DMZ privada |
-| `220.200.20.0/24` | `172.16.50.1` | Comunicación con PCs de LAN |
-| `10.38.32.0/24` | `172.16.50.1` | Comunicación con WAN |
-
-Durante las pruebas se verificó que el relay tiene una ruta como:
-
-```text
-192.168.100.0/24 via 172.16.50.1 dev eth0
+```bash
+ip route del default || true
+ip route add default via 172.16.50.1 dev eth0 || true
 ```
 
-Esto permite que el tráfico hacia `192.168.100.40` pase por el firewall.
+Ruta esperada:
+
+```text
+default via 172.16.50.1 dev eth0
+172.16.50.0/24 dev eth0 proto kernel scope link src 172.16.50.30
+```
+
+Para verificar que el tráfico hacia el Mail Server pasa por el firewall:
+
+```bash
+docker exec -it mail-relay bash -c "ip route get 192.168.100.40"
+```
+
+Respuesta esperada:
+
+```text
+192.168.100.40 via 172.16.50.1 dev eth0 src 172.16.50.30
+```
 
 ---
 
-## 22. Docker Compose
+## 21. Docker Compose
 
 Archivo:
 
@@ -905,61 +678,11 @@ networks:
     name: firewall_dmz_pub_net
 ```
 
----
-
-## 23. Explicación del Docker Compose
-
-### `build: .`
-
-Construye la imagen usando el Dockerfile de esta carpeta.
-
-### `container_name: mail-relay`
-
-Asigna un nombre fijo al contenedor.
-
-### `hostname` y `domainname`
-
-Permiten que el contenedor se identifique como:
-
-```text
-relay.empresa.local
-```
-
-### `cap_add: NET_ADMIN`
-
-Es necesario para poder ejecutar:
-
-```bash
-ip route add ...
-```
-
-dentro del contenedor.
-
-### `DMZ_Pub`
-
-El contenedor se conecta a la red pública del firewall.
-
-### `ipv4_address`
-
-Asigna la IP oficial:
-
-```text
-172.16.50.30
-```
-
-### `external: true`
-
-Indica que la red no la crea este `docker-compose.yml`.
-
-Debe existir previamente en el stack principal del proyecto.
-
-### `name: firewall_dmz_pub_net`
-
-Indica el nombre real de la red Docker creada por el stack del firewall.
+`cap_add: NET_ADMIN` es necesario para poder modificar rutas dentro del contenedor.
 
 ---
 
-## 24. Dependencias externas
+## 22. Dependencias externas
 
 Este componente requiere que exista la red Docker:
 
@@ -971,29 +694,10 @@ También requiere que el firewall esté conectado a las redes correspondientes:
 
 | Zona | IP del firewall |
 |---|---|
-| DMZ Pública | `172.16.50.1` |
-| DMZ Privada | `192.168.100.1` |
-| LAN | `220.200.20.2` |
+| DMZ pública | `172.16.50.1` |
+| DMZ privada | `192.168.100.1` |
+| LAN | `220.200.20.10` |
 | WAN | `10.38.32.2` |
-
-El relay depende de que el firewall permita:
-
-| Flujo | Puerto |
-|---|---|
-| LAN -> Mail Relay | TCP/587 |
-| WAN -> Mail Relay | TCP/25 |
-| Mail Relay -> Mail Server | TCP/25 |
-| LAN -> Mail Server | TCP/143 |
-
-Y que el firewall bloquee:
-
-| Flujo | Estado esperado |
-|---|---|
-| LAN -> Mail Relay TCP/25 | Bloqueado |
-| WAN -> Mail Relay TCP/587 | Bloqueado |
-| LAN -> Mail Server TCP/25 | Bloqueado |
-| WAN -> Mail Server TCP/25 | Bloqueado |
-| WAN -> Mail Server TCP/143 | Bloqueado |
 
 El Mail Server interno esperado es:
 
@@ -1007,9 +711,21 @@ El Mail Server interno esperado es:
 
 ---
 
-## 25. Construcción y ejecución
+## 23. Construcción y ejecución
 
-Desde la carpeta `mail-relay/`:
+Desde la raíz del proyecto se levanta toda la infraestructura con:
+
+```bash
+./desplegar-todo.sh
+```
+
+Para detener la infraestructura:
+
+```bash
+./stop-lab.sh
+```
+
+Desde la carpeta `mail-relay/` también puede levantarse individualmente con:
 
 ```bash
 docker compose up -d --build
@@ -1030,25 +746,12 @@ docker logs mail-relay
 Ver logs internos:
 
 ```bash
-docker exec -it mail-relay bash
-cat /var/log/mail.log
-```
-
-También puede levantarse junto con toda la infraestructura desde la raíz del proyecto:
-
-```bash
-./desplegartodo.sh
-```
-
-Para detener la infraestructura:
-
-```bash
-./detener-lab.sh
+docker exec -it mail-relay bash -c "tail -n 100 /var/log/mail.log"
 ```
 
 ---
 
-## 26. Orden correcto de arranque
+## 24. Orden correcto de arranque
 
 El orden recomendado es:
 
@@ -1064,59 +767,120 @@ El firewall debe levantarse primero porque crea las redes Docker externas:
 ```text
 firewall_dmz_pub_net
 firewall_dmz_priv_net
+lan_net
+firewall_wan_net
 ```
 
 Si estas redes no existen, el relay no puede iniciar.
 
 ---
 
-## 27. Pruebas de conectividad
+## 25. Configuración automática de Thunderbird
 
-### Ver rutas del relay
+Además de las pruebas por consola, la infraestructura permite usar Thunderbird como cliente gráfico desde PC1 y PC2.
 
-```bash
-docker exec -it mail-relay bash
-ip route
-```
+La configuración de Thunderbird se hace automáticamente desde el despliegue de los PCs. El script detecta el perfil activo real de Thunderbird y escribe la configuración en el `prefs.js` correspondiente.
 
-Se espera ver rutas similares a:
+Esto evita que el profesor o un compañero tenga que llenar manualmente:
 
 ```text
-192.168.100.0/24 via 172.16.50.1
-220.200.20.0/24 via 172.16.50.1
-10.38.32.0/24 via 172.16.50.1
+servidor IMAP
+servidor SMTP
+puertos
+STARTTLS
+usuario SMTP
+usuario IMAP
+dirección de correo
 ```
 
-También se puede verificar la ruta específica al Mail Server:
-
-```bash
-docker exec -it mail-relay bash
-ip route get 192.168.100.40
-```
-
-Respuesta esperada:
+La primera vez puede pedir:
 
 ```text
-192.168.100.40 via 172.16.50.1 dev eth0 src 172.16.50.30
+contraseña
+excepción de certificado autofirmado
 ```
 
-### Probar puerto SMTP del Mail Server desde el relay
+Luego esa información queda persistente en los volúmenes de Thunderbird.
 
-Desde el relay:
-
-```bash
-docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
-```
-
-Respuesta esperada:
+### PC1 - usuario1
 
 ```text
-OK
+Correo: usuario1@empresa.local
+Contraseña: user1mail2026
+
+IMAP:
+Servidor: 192.168.100.40
+Puerto: 143
+Seguridad: STARTTLS
+Usuario: usuario1
+
+SMTP:
+Servidor: 172.16.50.30
+Puerto: 587
+Seguridad: STARTTLS
+Usuario: usuario1@empresa.local
+```
+
+### PC2 - usuario2
+
+```text
+Correo: usuario2@empresa.local
+Contraseña: user2mail2026
+
+IMAP:
+Servidor: 192.168.100.40
+Puerto: 143
+Seguridad: STARTTLS
+Usuario: usuario2
+
+SMTP:
+Servidor: 172.16.50.30
+Puerto: 587
+Seguridad: STARTTLS
+Usuario: usuario2@empresa.local
+```
+
+Diferencia importante:
+
+```text
+IMAP user  = usuario1 / usuario2
+SMTP user  = usuario1@empresa.local / usuario2@empresa.local
+From email = usuario1@empresa.local / usuario2@empresa.local
 ```
 
 ---
 
-## 28. Pruebas automatizadas
+## 26. Persistencia de Thunderbird
+
+PC1 y PC2 montan volúmenes persistentes para Thunderbird:
+
+```text
+pc1_thunderbird        -> /root/.thunderbird
+pc1_thunderbird_cache  -> /root/.cache/thunderbird
+pc2_thunderbird        -> /root/.thunderbird
+pc2_thunderbird_cache  -> /root/.cache/thunderbird
+```
+
+Esto permite conservar:
+
+- Cuentas configuradas.
+- Preferencias de Thunderbird.
+- Certificados aceptados.
+- Contraseñas guardadas si se marca la opción de recordarlas.
+- Caché IMAP.
+
+No se deben borrar estos volúmenes si se quiere conservar la configuración:
+
+```bash
+docker volume rm pc1_thunderbird pc1_thunderbird_cache
+docker volume rm pc2_thunderbird pc2_thunderbird_cache
+```
+
+Estos comandos solo se usan si se quiere simular una primera ejecución limpia.
+
+---
+
+## 27. Pruebas automatizadas
 
 Las pruebas principales ya no se hacen con Telnet, sino con scripts automatizados.
 
@@ -1165,9 +929,7 @@ WAN no puede usar el relay como open relay
 
 ---
 
-## 29. Pruebas SMTP con swaks
-
-`swaks` permite probar SMTP sin usar Telnet manualmente.
+## 28. Pruebas SMTP con swaks
 
 ### Envío válido desde PC1
 
@@ -1205,8 +967,6 @@ Resultado esperado:
 Host did not advertise authentication
 ```
 
-Esto prueba que el relay no permite autenticación sin cifrado.
-
 ### Prueba anti-spoofing
 
 ```bash
@@ -1221,7 +981,7 @@ Resultado esperado:
 
 ---
 
-## 30. Verificación de entrega en el relay
+## 29. Verificación de entrega en el relay
 
 Después de enviar correos válidos, revisar la cola del relay:
 
@@ -1268,26 +1028,24 @@ TLS connection established
 
 ---
 
-## 31. Verificación en el Mail Server
+## 30. Verificación en el Mail Server
 
 Después de enviar correos válidos desde el relay, verificar en el Mail Server:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
 Ver asuntos:
 
 ```bash
-docker exec -it mail-server bash
-grep -R "^Subject:" /home/usuario1/Maildir /home/usuario2/Maildir
+docker exec -it mail-server bash -c "grep -R '^Subject:' /home/usuario1/Maildir /home/usuario2/Maildir | tail -n 20"
 ```
 
 ---
 
-## 32. Lectura por IMAP
+## 31. Lectura por IMAP
 
 El relay no expone IMAP. La lectura de correos se realiza directamente desde los PCs hacia el Mail Server interno usando IMAP en el puerto 143/TCP con STARTTLS.
 
@@ -1306,7 +1064,7 @@ c fetch 1:* envelope
 d logout
 ```
 
-Para `usuario2`:
+Para usuario2:
 
 ```bash
 docker exec -it PC2 bash -c "openssl s_client -starttls imap -connect 192.168.100.40:143"
@@ -1323,87 +1081,7 @@ d logout
 
 ---
 
-## 33. Configuración de Thunderbird
-
-Además de las pruebas por consola, la infraestructura permite usar Thunderbird como cliente gráfico desde PC1 y PC2.
-
-### PC1 - usuario1
-
-Datos de cuenta:
-
-```text
-Nombre: usuario1
-Correo: usuario1@empresa.local
-Contraseña: user1mail2026
-```
-
-Servidor entrante:
-
-```text
-Protocolo: IMAP
-Servidor: 192.168.100.40
-Puerto: 143
-Seguridad: STARTTLS
-Autenticación: Contraseña normal
-Usuario: usuario1
-```
-
-Servidor saliente:
-
-```text
-Servidor SMTP: 172.16.50.30
-Puerto: 587
-Seguridad: STARTTLS
-Autenticación: Contraseña normal
-Usuario: usuario1@empresa.local
-```
-
-### PC2 - usuario2
-
-Datos de cuenta:
-
-```text
-Nombre: usuario2
-Correo: usuario2@empresa.local
-Contraseña: user2mail2026
-```
-
-Servidor entrante:
-
-```text
-Protocolo: IMAP
-Servidor: 192.168.100.40
-Puerto: 143
-Seguridad: STARTTLS
-Autenticación: Contraseña normal
-Usuario: usuario2
-```
-
-Servidor saliente:
-
-```text
-Servidor SMTP: 172.16.50.30
-Puerto: 587
-Seguridad: STARTTLS
-Autenticación: Contraseña normal
-Usuario: usuario2@empresa.local
-```
-
-Diferencia importante:
-
-```text
-IMAP user  = usuario1 / usuario2
-SMTP user  = usuario1@empresa.local / usuario2@empresa.local
-From email = usuario1@empresa.local / usuario2@empresa.local
-```
-
-Si Thunderbird muestra advertencia de certificado, se acepta la excepción porque se usan certificados autofirmados de laboratorio.
-
-En producción se recomienda usar certificados emitidos por una autoridad certificadora confiable.
-
----
-
-## 34. Sobre certificados autofirmados
+## 32. Sobre certificados autofirmados
 
 El relay genera un certificado autofirmado para STARTTLS:
 
@@ -1425,9 +1103,17 @@ Esto es esperado en un laboratorio. La conexión se cifra correctamente, pero el
 
 En producción se usarían certificados válidos emitidos por una CA confiable.
 
+Para evitar que Thunderbird pida la excepción cada vez que se reconstruye el relay, se recomienda persistir:
+
+```text
+/etc/postfix/certs
+```
+
+mediante un volumen Docker.
+
 ---
 
-## 35. Sobre ping, telnet, nc y swaks
+## 33. Sobre ping, telnet, nc y swaks
 
 En esta infraestructura puede ocurrir que `ping` falle aunque SMTP funcione.
 
@@ -1448,7 +1134,7 @@ Telnet ya no es la herramienta principal para probar SMTP autenticado porque no 
 
 ---
 
-## 36. Troubleshooting
+## 34. Troubleshooting
 
 ### Error: red externa no encontrada
 
@@ -1464,13 +1150,9 @@ Solución:
 docker network ls
 ```
 
-La red debe existir antes de levantar el `mail-relay`.
+La red debe existir antes de levantar el `mail-relay`. Normalmente la crea el stack del firewall.
 
-Normalmente la crea el stack del firewall, por lo que primero debe levantarse el firewall.
-
----
-
-### El relay no aparece en `docker ps`
+### El relay no aparece en docker ps
 
 Revisar contenedores detenidos:
 
@@ -1478,20 +1160,11 @@ Revisar contenedores detenidos:
 docker ps -a
 ```
 
-Revisar estado del compose:
-
-```bash
-cd mail-relay
-docker compose ps
-```
-
 Ver logs:
 
 ```bash
-docker compose logs --tail=100
+docker logs mail-relay --tail=100
 ```
-
----
 
 ### Error: no se puede agregar ruta
 
@@ -1502,27 +1175,24 @@ cap_add:
   - NET_ADMIN
 ```
 
----
-
 ### No se puede conectar al Mail Server
 
 Revisar rutas en el relay:
 
 ```bash
-docker exec -it mail-relay bash
-ip route
+docker exec -it mail-relay bash -c "ip route"
 ```
 
 Debe existir:
 
 ```text
-192.168.100.0/24 via 172.16.50.1
+default via 172.16.50.1 dev eth0
 ```
 
 Probar puerto SMTP:
 
 ```bash
-docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
+docker exec -it mail-relay bash -c "timeout 5 nc -vz 192.168.100.40 25"
 ```
 
 Si falla, revisar:
@@ -1532,8 +1202,6 @@ Si falla, revisar:
 - Que el firewall permita `172.16.50.30 -> 192.168.100.40 TCP/25`.
 - Que la ruta de retorno del Mail Server apunte hacia `192.168.100.1`.
 
----
-
 ### SMTP AUTH no aparece en EHLO
 
 En la configuración final, AUTH no debe aparecer antes de STARTTLS.
@@ -1542,21 +1210,12 @@ Esto es correcto por seguridad.
 
 Con `swaks --tls`, después de STARTTLS sí debe aparecer AUTH.
 
-Verificar:
-
-```bash
-docker exec -it PC1 bash -c "swaks --server 172.16.50.30 --port 587 --tls --auth LOGIN --auth-user usuario1@empresa.local --auth-password user1mail2026 --from usuario1@empresa.local --to usuario2@empresa.local"
-```
-
----
-
 ### Falla la autenticación
 
 Revisar usuarios SASL:
 
 ```bash
-docker exec -it mail-relay bash
-sasldblistusers2
+docker exec -it mail-relay bash -c "sasldblistusers2"
 ```
 
 Resultado esperado:
@@ -1569,7 +1228,7 @@ usuario2@empresa.local: userPassword
 Revisar permisos:
 
 ```bash
-ls -l /etc/sasldb2
+docker exec -it mail-relay bash -c "ls -l /etc/sasldb2"
 ```
 
 Permisos esperados:
@@ -1578,69 +1237,13 @@ Permisos esperados:
 -rw-r----- root postfix /etc/sasldb2
 ```
 
-Revisar configuración SASL:
-
-```bash
-cat /etc/sasl2/smtpd.conf
-```
-
-Contenido esperado:
-
-```text
-pwcheck_method: auxprop
-auxprop_plugin: sasldb
-mech_list: PLAIN LOGIN
-sasldb_path: /etc/sasldb2
-```
-
----
-
-### El anti-spoofing no rechaza en MAIL FROM
-
-Revisar configuración:
-
-```bash
-docker exec -it mail-relay bash -c "postconf -n | grep -E 'sender_login|sender_restrictions|delay_reject'"
-docker exec -it mail-relay bash -c "postconf -P | grep -E 'submission.*sender|submission.*recipient|submission.*delay'"
-```
-
-Debe aparecer:
-
-```text
-smtpd_sender_login_maps = hash:/etc/postfix/sender_login_maps
-submission/inet/smtpd_sender_login_maps=hash:/etc/postfix/sender_login_maps
-submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch
-submission/inet/smtpd_delay_reject=no
-```
-
-Revisar mapa:
-
-```bash
-docker exec -it mail-relay bash
-cat /etc/postfix/sender_login_maps
-```
-
-Debe contener:
-
-```text
-usuario1@empresa.local usuario1@empresa.local
-usuario2@empresa.local usuario2@empresa.local
-```
-
----
-
 ### Thunderbird no envía correo
 
 Revisar que la cuenta tenga:
 
 ```text
-From: usuario1@empresa.local o usuario2@empresa.local
-```
-
-No debe quedar como:
-
-```text
-usuario@empresa.local
+From: usuario1@empresa.local
+From: usuario2@empresa.local
 ```
 
 Revisar SMTP saliente:
@@ -1655,9 +1258,22 @@ Usuario: usuario1@empresa.local o usuario2@empresa.local
 
 Si `swaks` funciona pero Thunderbird no, el problema está en la configuración de Thunderbird, no en el relay.
 
+### Thunderbird no carga buzones
+
+Si la cuenta está creada pero no aparecen correos, puede ser caché IMAP local.
+
+Solución para PC1:
+
+```bash
+docker exec -it PC1 bash -c "pkill thunderbird || true"
+docker exec -it PC1 bash -c "rm -rf /root/.thunderbird/*/ImapMail"
+```
+
+Luego abrir Thunderbird otra vez y recibir mensajes.
+
 ---
 
-## 37. Comandos útiles
+## 35. Comandos útiles
 
 Entrar al contenedor:
 
@@ -1682,62 +1298,54 @@ docker compose up -d --build
 Ver configuración activa de Postfix:
 
 ```bash
-docker exec -it mail-relay bash
-postconf -n
+docker exec -it mail-relay bash -c "postconf -n"
 ```
 
 Ver configuración específica del servicio submission:
 
 ```bash
-docker exec -it mail-relay bash
-postconf -P | grep submission
+docker exec -it mail-relay bash -c "postconf -P | grep submission"
 ```
 
 Ver cola de correo:
 
 ```bash
-docker exec -it mail-relay bash
-mailq
+docker exec -it mail-relay bash -c "mailq"
 ```
 
 Ver usuarios SASL:
 
 ```bash
-docker exec -it mail-relay bash
-sasldblistusers2
+docker exec -it mail-relay bash -c "sasldblistusers2"
 ```
 
 Ver procesos:
 
 ```bash
-docker exec -it mail-relay bash
-ps aux
+docker exec -it mail-relay bash -c "ps aux"
 ```
 
 Ver puertos abiertos:
 
 ```bash
-docker exec -it mail-relay bash
-ss -tlnp
+docker exec -it mail-relay bash -c "ss -tlnp"
 ```
 
 Ver rutas:
 
 ```bash
-docker exec -it mail-relay bash
-ip route
+docker exec -it mail-relay bash -c "ip route"
 ```
 
 Ver logs:
 
 ```bash
-docker exec -it mail-relay bash
-tail -n 100 /var/log/mail.log
+docker exec -it mail-relay bash -c "tail -n 100 /var/log/mail.log"
 ```
 
 ---
 
-## 38. Integración con el proyecto general
+## 36. Integración con el proyecto general
 
 Este contenedor está diseñado para integrarse con el stack principal del proyecto de redes.
 
@@ -1750,27 +1358,28 @@ Requiere:
 - Reglas de firewall para SMTP público 25 desde WAN.
 - Reglas de firewall para SMTP interno 25 entre relay y Mail Server.
 - Política restrictiva con permisos explícitos.
+- PCs con Thunderbird persistente y preconfigurado automáticamente.
 
 El relay debe estar en la DMZ pública y el Mail Server debe permanecer en la DMZ privada.
 
 ---
 
-## 39. Estado final validado
+## 37. Estado final validado
 
 Durante las pruebas se confirmó:
 
 ```text
 [OK] El contenedor mail-relay levanta correctamente.
 [OK] El relay tiene IP 172.16.50.30.
-[OK] El relay tiene ruta hacia 192.168.100.0/24 vía 172.16.50.1.
+[OK] El relay usa default gateway 172.16.50.1.
+[OK] El relay no usa gateway Docker .254.
 [OK] El relay alcanza al Mail Server en 192.168.100.40:25.
-[OK] El Mail Server responde con banner SMTP de Postfix.
 [OK] El relay escucha en el puerto 25/TCP.
 [OK] El relay escucha en el puerto 587/TCP.
 [OK] SMTP Submission 587 exige STARTTLS.
 [OK] SMTP AUTH solo aparece después de STARTTLS.
 [OK] Los PCs alcanzan al relay por el puerto 587/TCP.
-[OK] Los PCs no pueden usar el puerto 25/TCP del relay.
+[OK] Los PCs no usan el puerto 25/TCP del relay para envío interno.
 [OK] usuario1@empresa.local puede autenticarse con contraseña.
 [OK] usuario2@empresa.local puede autenticarse con contraseña.
 [OK] usuario1@empresa.local puede enviar correos como usuario1@empresa.local.
@@ -1786,6 +1395,8 @@ Durante las pruebas se confirmó:
 [OK] Los correos llegan y se almacenan en los buzones Maildir del Mail Server.
 [OK] La cola del relay queda vacía después de la entrega.
 [OK] Thunderbird puede enviar correo usando SMTP 587 STARTTLS.
+[OK] Thunderbird queda persistente en PC1 y PC2.
+[OK] Thunderbird queda preconfigurado automáticamente para usuario1 y usuario2.
 ```
 
 Con esto, el Mail Server permanece protegido en la DMZ privada y el Mail Relay concentra la autenticación, cifrado, validación y reenvío de correo.

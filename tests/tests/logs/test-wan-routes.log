@@ -1,0 +1,2 @@
+default via 10.38.32.2 dev eth0 
+10.38.32.0/24 dev eth0 proto kernel scope link src 10.38.32.3 

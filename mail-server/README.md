@@ -30,6 +30,8 @@ Este servidor:
 - No expone SMTP Submission 587; ese servicio pertenece al Mail Relay.
 - No implementa anti-spoofing SMTP; esa función pertenece al Mail Relay.
 - No debe conectarse directamente a la DMZ pública, porque eso rompería la segmentación planteada.
+- Se comunica con otras redes usando el firewall como gateway, no el gateway Docker `.254`.
+- Trabaja junto con Thunderbird persistente y preconfigurado automáticamente en PC1 y PC2.
 
 ---
 
@@ -41,16 +43,18 @@ Este servidor:
 | Contenedor | `mail-server` |
 | Imagen base | `debian:12` |
 | Servicios principales | Postfix + Dovecot |
-| Zona | DMZ Privada |
+| Zona | DMZ privada |
 | Red Docker | `firewall_dmz_priv_net` |
 | IP asignada | `192.168.100.40` |
 | Red lógica | `192.168.100.0/24` |
 | Gateway lógico | `192.168.100.1` |
-| Gateway Docker | `192.168.100.254` |
+| Gateway Docker evitado | `192.168.100.254` |
 | Dominio de correo | `empresa.local` |
 | Puerto SMTP interno | `25/TCP` |
 | Puerto IMAP | `143/TCP` |
 | Seguridad IMAP | STARTTLS obligatorio |
+| Buzones | Maildir |
+| Persistencia | Volumen Docker sobre `/home` |
 
 ---
 
@@ -113,14 +117,14 @@ LAN
    v
 Mail Relay
 172.16.50.30
-DMZ Pública
+DMZ pública
    |
    | SMTP interno
    | TCP/25
    v
 Mail Server
 192.168.100.40
-DMZ Privada
+DMZ privada
    |
    v
 Buzón del usuario
@@ -156,14 +160,14 @@ WAN
    v
 Mail Relay
 172.16.50.30
-DMZ Pública
+DMZ pública
    |
    | SMTP interno
    | TCP/25
    v
 Mail Server
 192.168.100.40
-DMZ Privada
+DMZ privada
    |
    v
 Buzón del usuario
@@ -227,11 +231,14 @@ En la versión final se fortaleció el Mail Server con las siguientes mejoras:
 [OK] La WAN no puede llegar al Mail Server por IMAP 143.
 [OK] Las pruebas IMAP se migraron de Telnet a openssl s_client con STARTTLS.
 [OK] Thunderbird puede leer buzones usando IMAP STARTTLS.
+[OK] Thunderbird queda persistente en PC1 y PC2.
+[OK] Thunderbird queda preconfigurado automáticamente en PC1 y PC2.
+[OK] El tráfico del Mail Server sale por el firewall y no por el gateway Docker .254.
 ```
 
 ---
 
-## 6. Elementos que se quitaron o reemplazaron
+## 6. Elementos reemplazados
 
 Durante el hardening se eliminaron o reemplazaron prácticas inseguras o menos adecuadas:
 
@@ -246,6 +253,7 @@ Durante el hardening se eliminaron o reemplazaron prácticas inseguras o menos a
 | Mail Server confiando en redes amplias | Mail Server confiando solo en `127.0.0.0/8` y `172.16.50.30/32` |
 | Lectura IMAP sin cifrado | Lectura IMAP cifrada mediante STARTTLS |
 | Pruebas manuales dispersas | Scripts automatizados en `tests/` |
+| Configuración manual repetitiva de Thunderbird | Thunderbird persistente y preconfigurado automáticamente |
 
 Telnet ya no se usa como prueba principal de IMAP porque no permite validar cómodamente STARTTLS. Se conserva solo como herramienta auxiliar de diagnóstico si se requiere observar banners o conectividad básica.
 
@@ -550,8 +558,6 @@ smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
 maillog_file = /var/log/mail.log
 ```
 
----
-
 ### 13.1 `myhostname`
 
 ```conf
@@ -560,8 +566,6 @@ myhostname = mail-server.empresa.local
 
 Define el nombre completo del servidor.
 
----
-
 ### 13.2 `mydomain`
 
 ```conf
@@ -569,8 +573,6 @@ mydomain = empresa.local
 ```
 
 Define el dominio de correo usado en el laboratorio.
-
----
 
 ### 13.3 `mydestination`
 
@@ -581,8 +583,6 @@ mydestination = $myhostname, localhost.$mydomain, localhost, $mydomain
 Indica que este servidor sí debe aceptar y entregar localmente los correos dirigidos a `empresa.local`.
 
 Esto es una diferencia importante con el relay. El relay no guarda correos; el Mail Server sí.
-
----
 
 ### 13.4 `home_mailbox`
 
@@ -597,8 +597,6 @@ Ejemplo:
 ```text
 /home/usuario1/Maildir/new/
 ```
-
----
 
 ### 13.5 `mynetworks`
 
@@ -616,8 +614,6 @@ Mail Relay: 172.16.50.30
 ```
 
 No es recomendable confiar en toda la LAN ni en toda la WAN, porque el envío SMTP de usuarios debe pasar por el Mail Relay autenticado.
-
----
 
 ### 13.6 `smtpd_relay_restrictions`
 
@@ -669,8 +665,6 @@ service imap-login {
 }
 ```
 
----
-
 ### 14.1 `protocols`
 
 ```conf
@@ -678,8 +672,6 @@ protocols = imap
 ```
 
 Activa el protocolo IMAP.
-
----
 
 ### 14.2 `listen`
 
@@ -689,8 +681,6 @@ listen = *
 
 Permite escuchar en todas las interfaces del contenedor.
 
----
-
 ### 14.3 `disable_plaintext_auth`
 
 ```conf
@@ -698,8 +688,6 @@ disable_plaintext_auth = yes
 ```
 
 Impide autenticación en texto claro cuando no hay TLS activo.
-
----
 
 ### 14.4 `auth_mechanisms`
 
@@ -709,8 +697,6 @@ auth_mechanisms = plain login
 
 Permite mecanismos de autenticación `plain` y `login`, pero solo después de establecer STARTTLS.
 
----
-
 ### 14.5 `mail_location`
 
 ```conf
@@ -718,8 +704,6 @@ mail_location = maildir:~/Maildir
 ```
 
 Le dice a Dovecot dónde están los correos de cada usuario.
-
----
 
 ### 14.6 `ssl = required`
 
@@ -731,8 +715,6 @@ Exige TLS para el servicio IMAP.
 
 En este laboratorio se usa IMAP 143 con STARTTLS. En un despliegue productivo también podría evaluarse IMAPS 993.
 
----
-
 ### 14.7 `ssl_cert` y `ssl_key`
 
 ```conf
@@ -741,8 +723,6 @@ ssl_key = </etc/dovecot/certs/mailserver.key
 ```
 
 Indican el certificado y la llave privada usados por Dovecot para STARTTLS.
-
----
 
 ### 14.8 `passdb` y `userdb`
 
@@ -812,6 +792,13 @@ Para evitar que los correos se pierdan al recrear el contenedor, el `docker-comp
 Esto permite que los correos persistan después de ejecutar:
 
 ```bash
+./stop-lab.sh
+./desplegar-todo.sh
+```
+
+También persisten si se ejecuta desde `mail-server/`:
+
+```bash
 docker compose down
 docker compose up -d --build
 ```
@@ -820,13 +807,36 @@ No se debe usar:
 
 ```bash
 docker compose down -v
+docker volume prune -f
+docker system prune --volumes
 ```
 
-porque `-v` elimina los volúmenes y borra los correos almacenados.
+porque estos comandos pueden eliminar los volúmenes y borrar los correos almacenados.
 
 ---
 
-## 17. Script de arranque
+## 17. Persistencia de certificados IMAP
+
+El Mail Server genera un certificado autofirmado para IMAP STARTTLS:
+
+```text
+/etc/dovecot/certs/mailserver.crt
+/etc/dovecot/certs/mailserver.key
+```
+
+Para evitar que Thunderbird pida aceptar la excepción de certificado cada vez que se reconstruye el contenedor, se recomienda persistir:
+
+```text
+/etc/dovecot/certs
+```
+
+mediante un volumen Docker.
+
+Si los certificados no son persistentes, Thunderbird puede volver a mostrar advertencias aunque la configuración de cuenta sí sea persistente.
+
+---
+
+## 18. Script de arranque
 
 Archivo:
 
@@ -836,23 +846,23 @@ scripts/start.sh
 
 El script de arranque cumple las siguientes funciones:
 
-1. Agrega rutas hacia las demás redes mediante el firewall.
-2. Prepara `/var/log/mail.log`.
-3. Crea usuarios locales si no existen.
-4. Actualiza contraseñas de usuarios locales.
-5. Crea buzones Maildir.
-6. Genera certificado autofirmado para IMAP STARTTLS.
-7. Ajusta permisos del certificado.
-8. Inicia `rsyslog`, `postfix` y `dovecot`.
+1. Elimina la ruta default automática de Docker si aplica.
+2. Fuerza salida hacia otras redes mediante el firewall `192.168.100.1`.
+3. Prepara `/var/log/mail.log`.
+4. Crea usuarios locales si no existen.
+5. Actualiza contraseñas de usuarios locales.
+6. Crea buzones Maildir.
+7. Genera certificado autofirmado para IMAP STARTTLS.
+8. Ajusta permisos del certificado.
+9. Inicia `rsyslog`, `postfix` y `dovecot`.
 
 Contenido esperado:
 
 ```bash
 #!/bin/bash
 
-ip route add 172.16.50.0/24 via 192.168.100.1 || true
-ip route add 220.200.20.0/24 via 192.168.100.1 || true
-ip route add 10.38.32.0/24 via 192.168.100.1 || true
+ip route del default || true
+ip route add default via 192.168.100.1 dev eth0 || true
 
 touch /var/log/mail.log
 chmod 666 /var/log/mail.log
@@ -896,7 +906,7 @@ tail -f /var/log/mail.log
 
 ---
 
-## 18. ¿Por qué se actualizan las contraseñas aunque el usuario ya exista?
+## 19. ¿Por qué se actualizan las contraseñas aunque el usuario ya exista?
 
 Como `/home` se monta sobre un volumen persistente, los usuarios pueden existir de ejecuciones anteriores.
 
@@ -911,7 +921,7 @@ Esto evita que el contenedor conserve contraseñas antiguas como `1234` después
 
 ---
 
-## 19. ¿Por qué se agregan rutas manualmente?
+## 20. ¿Por qué se modifica la ruta default?
 
 Docker usa su propio gateway en la red DMZ privada:
 
@@ -925,17 +935,35 @@ Pero en la arquitectura del laboratorio el gateway legítimo es el firewall:
 192.168.100.1
 ```
 
-Por eso el contenedor agrega rutas explícitas para enviar tráfico a otras redes usando el firewall y no el gateway Docker.
+Por eso el contenedor elimina la ruta default automática y agrega:
 
-| Destino | Siguiente salto | Motivo |
-|---|---|---|
-| `172.16.50.0/24` | `192.168.100.1` | Responder al Mail Relay en DMZ pública |
-| `220.200.20.0/24` | `192.168.100.1` | Responder a PCs de LAN |
-| `10.38.32.0/24` | `192.168.100.1` | Responder tráfico desde WAN |
+```bash
+ip route del default || true
+ip route add default via 192.168.100.1 dev eth0 || true
+```
+
+Ruta esperada:
+
+```text
+default via 192.168.100.1 dev eth0
+192.168.100.0/24 dev eth0 proto kernel scope link src 192.168.100.40
+```
+
+Para verificar que el tráfico hacia el Mail Relay pasa por el firewall:
+
+```bash
+docker exec -it mail-server bash -c "ip route get 172.16.50.30"
+```
+
+Respuesta esperada:
+
+```text
+172.16.50.30 via 192.168.100.1 dev eth0 src 192.168.100.40
+```
 
 ---
 
-## 20. Docker Compose
+## 21. Docker Compose
 
 Archivo:
 
@@ -971,7 +999,7 @@ networks:
 
 ---
 
-## 21. Explicación del Docker Compose
+## 22. Explicación del Docker Compose
 
 ### `build: .`
 
@@ -994,7 +1022,8 @@ mail-server.empresa.local
 Es necesario para poder ejecutar:
 
 ```bash
-ip route add ...
+ip route del default
+ip route add default via 192.168.100.1 dev eth0
 ```
 
 dentro del contenedor.
@@ -1041,7 +1070,7 @@ Indica el nombre real de la red Docker creada por el stack del firewall.
 
 ---
 
-## 22. Dependencias externas
+## 23. Dependencias externas
 
 Este componente requiere que exista la red Docker:
 
@@ -1053,9 +1082,9 @@ También requiere que el firewall esté conectado a las redes correspondientes:
 
 | Zona | IP del firewall |
 |---|---|
-| DMZ Pública | `172.16.50.1` |
-| DMZ Privada | `192.168.100.1` |
-| LAN | `220.200.20.2` |
+| DMZ pública | `172.16.50.1` |
+| DMZ privada | `192.168.100.1` |
+| LAN | `220.200.20.10` |
 | WAN | `10.38.32.2` |
 
 El servidor depende de que el firewall permita:
@@ -1075,9 +1104,21 @@ Y que bloquee:
 
 ---
 
-## 23. Construcción y ejecución
+## 24. Construcción y ejecución
 
-Desde la carpeta `mail-server/`:
+Desde la raíz del proyecto se levanta toda la infraestructura con:
+
+```bash
+./desplegar-todo.sh
+```
+
+Para detener la infraestructura:
+
+```bash
+./stop-lab.sh
+```
+
+Desde la carpeta `mail-server/` también puede levantarse individualmente con:
 
 ```bash
 docker compose up -d --build
@@ -1098,25 +1139,12 @@ docker logs mail-server
 Ver logs internos:
 
 ```bash
-docker exec -it mail-server bash
-cat /var/log/mail.log
-```
-
-También puede levantarse junto con toda la infraestructura del proyecto desde la raíz:
-
-```bash
-./desplegartodo.sh
-```
-
-Para detener la infraestructura:
-
-```bash
-./detener-lab.sh
+docker exec -it mail-server bash -c "tail -n 100 /var/log/mail.log"
 ```
 
 ---
 
-## 24. Orden correcto de arranque
+## 25. Orden correcto de arranque
 
 El orden recomendado es:
 
@@ -1132,54 +1160,164 @@ El firewall debe levantarse primero porque crea las redes Docker externas:
 ```text
 firewall_dmz_pub_net
 firewall_dmz_priv_net
+lan_net
+firewall_wan_net
 ```
 
 Si estas redes no existen, el Mail Server no puede iniciar.
 
 ---
 
-## 25. Pruebas de conectividad
+## 26. Configuración automática de Thunderbird
+
+Aunque Thunderbird se ejecuta en PC1 y PC2, este componente es el servidor IMAP que entrega los buzones.
+
+La configuración de Thunderbird se hace automáticamente desde el despliegue de los PCs. El script detecta el perfil activo real de Thunderbird y escribe la configuración en el `prefs.js` correspondiente.
+
+Esto evita que el profesor o un compañero tenga que llenar manualmente:
+
+```text
+servidor IMAP
+servidor SMTP
+puertos
+STARTTLS
+usuario SMTP
+usuario IMAP
+dirección de correo
+```
+
+La primera vez puede pedir:
+
+```text
+contraseña
+excepción de certificado autofirmado
+```
+
+Luego esa información queda persistente en los volúmenes de Thunderbird.
+
+### PC1 - usuario1
+
+```text
+Correo: usuario1@empresa.local
+Contraseña: user1mail2026
+
+IMAP:
+Servidor: 192.168.100.40
+Puerto: 143
+Seguridad: STARTTLS
+Usuario: usuario1
+
+SMTP:
+Servidor: 172.16.50.30
+Puerto: 587
+Seguridad: STARTTLS
+Usuario: usuario1@empresa.local
+```
+
+### PC2 - usuario2
+
+```text
+Correo: usuario2@empresa.local
+Contraseña: user2mail2026
+
+IMAP:
+Servidor: 192.168.100.40
+Puerto: 143
+Seguridad: STARTTLS
+Usuario: usuario2
+
+SMTP:
+Servidor: 172.16.50.30
+Puerto: 587
+Seguridad: STARTTLS
+Usuario: usuario2@empresa.local
+```
+
+Diferencia importante:
+
+```text
+IMAP user  = usuario1 / usuario2
+SMTP user  = usuario1@empresa.local / usuario2@empresa.local
+From email = usuario1@empresa.local / usuario2@empresa.local
+```
+
+---
+
+## 27. Persistencia de Thunderbird
+
+PC1 y PC2 montan volúmenes persistentes para Thunderbird:
+
+```text
+pc1_thunderbird        -> /root/.thunderbird
+pc1_thunderbird_cache  -> /root/.cache/thunderbird
+pc2_thunderbird        -> /root/.thunderbird
+pc2_thunderbird_cache  -> /root/.cache/thunderbird
+```
+
+Esto permite conservar:
+
+- Cuentas configuradas.
+- Preferencias de Thunderbird.
+- Certificados aceptados.
+- Contraseñas guardadas si se marca la opción de recordarlas.
+- Caché IMAP.
+
+No se deben borrar estos volúmenes si se quiere conservar la configuración:
+
+```bash
+docker volume rm pc1_thunderbird pc1_thunderbird_cache
+docker volume rm pc2_thunderbird pc2_thunderbird_cache
+```
+
+Estos comandos solo se usan si se quiere simular una primera ejecución limpia.
+
+---
+
+## 28. Pruebas de conectividad
 
 ### Ver rutas del contenedor
 
 ```bash
-docker exec -it mail-server bash
-ip route
+docker exec -it mail-server bash -c "ip route"
 ```
 
-Se espera ver rutas similares a:
+Se espera ver una ruta como:
 
 ```text
-172.16.50.0/24 via 192.168.100.1
-220.200.20.0/24 via 192.168.100.1
-10.38.32.0/24 via 192.168.100.1
+default via 192.168.100.1 dev eth0
+```
+
+También se puede verificar la ruta específica hacia el relay:
+
+```bash
+docker exec -it mail-server bash -c "ip route get 172.16.50.30"
+```
+
+Respuesta esperada:
+
+```text
+172.16.50.30 via 192.168.100.1 dev eth0 src 192.168.100.40
 ```
 
 ### Ver servicios
 
 ```bash
-docker exec -it mail-server bash
-service postfix status
-docker exec -it mail-server bash
-service dovecot status
+docker exec -it mail-server bash -c "service postfix status || true"
+docker exec -it mail-server bash -c "service dovecot status || true"
 ```
 
 ### Ver usuarios
 
 ```bash
-docker exec -it mail-server bash
-id usuario1
-docker exec -it mail-server bash
-id usuario2
+docker exec -it mail-server bash -c "id usuario1"
+docker exec -it mail-server bash -c "id usuario2"
 ```
 
 ### Ver buzones
 
 ```bash
-docker exec -it mail-server bash
-ls -R /home/usuario1/Maildir
-docker exec -it mail-server bash
-ls -R /home/usuario2/Maildir
+docker exec -it mail-server bash -c "ls -R /home/usuario1/Maildir"
+docker exec -it mail-server bash -c "ls -R /home/usuario2/Maildir"
 ```
 
 ### Ver puertos
@@ -1197,21 +1335,21 @@ Resultado esperado:
 
 ---
 
-## 26. Pruebas de firewall relacionadas con Mail Server
+## 29. Pruebas de firewall relacionadas con Mail Server
 
-### 26.1 Mail Relay hacia Mail Server por SMTP 25 debe funcionar
+### 29.1 Mail Relay hacia Mail Server por SMTP 25 debe funcionar
 
 ```bash
-docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
+docker exec -it mail-relay bash -c "timeout 5 nc -vz 192.168.100.40 25"
 ```
 
 Resultado esperado:
 
 ```text
-OK
+succeeded
 ```
 
-### 26.2 PCs hacia Mail Server por IMAP 143 debe funcionar
+### 29.2 PCs hacia Mail Server por IMAP 143 debe funcionar
 
 Desde PC1:
 
@@ -1231,7 +1369,7 @@ Resultado esperado:
 succeeded
 ```
 
-### 26.3 PCs hacia Mail Server por SMTP 25 debe fallar
+### 29.3 PCs hacia Mail Server por SMTP 25 debe fallar
 
 Desde PC1:
 
@@ -1253,7 +1391,7 @@ timeout / failed
 
 Esta prueba demuestra que los PCs no pueden saltarse el Mail Relay.
 
-### 26.4 WAN no debe alcanzar directamente al Mail Server por SMTP 25
+### 29.4 WAN no debe alcanzar directamente al Mail Server por SMTP 25
 
 Con el script WAN:
 
@@ -1269,7 +1407,7 @@ WAN -> Mail Server:25
 
 falla.
 
-### 26.5 WAN no debe alcanzar directamente al Mail Server por IMAP 143
+### 29.5 WAN no debe alcanzar directamente al Mail Server por IMAP 143
 
 Con el script WAN:
 
@@ -1287,7 +1425,7 @@ falla.
 
 ---
 
-## 27. Pruebas automatizadas
+## 30. Pruebas automatizadas
 
 Las pruebas principales están en la carpeta `tests/`.
 
@@ -1336,7 +1474,7 @@ WAN no puede usar el relay como open relay
 
 ---
 
-## 28. Prueba IMAP STARTTLS con openssl
+## 31. Prueba IMAP STARTTLS con openssl
 
 La lectura segura por IMAP se valida con `openssl`.
 
@@ -1380,9 +1518,9 @@ FETCH ...
 
 ---
 
-## 29. Configuración de Thunderbird
+## 32. Configuración manual de Thunderbird
 
-Además de las pruebas por consola, la infraestructura permite usar Thunderbird como cliente gráfico desde PC1 y PC2.
+Aunque Thunderbird queda preconfigurado automáticamente, esta es la configuración manual de referencia.
 
 ### PC1 - usuario1
 
@@ -1446,21 +1584,11 @@ Autenticación: Contraseña normal
 Usuario: usuario2@empresa.local
 ```
 
-Diferencia importante:
-
-```text
-IMAP user  = usuario1 / usuario2
-SMTP user  = usuario1@empresa.local / usuario2@empresa.local
-From email = usuario1@empresa.local / usuario2@empresa.local
-```
-
 Si Thunderbird muestra advertencia de certificado, se acepta la excepción porque se usan certificados autofirmados de laboratorio.
-
-En producción se recomienda usar certificados emitidos por una autoridad certificadora confiable.
 
 ---
 
-## 30. Sobre certificados autofirmados
+## 33. Sobre certificados autofirmados
 
 El Mail Server genera un certificado autofirmado para IMAP STARTTLS:
 
@@ -1484,7 +1612,7 @@ En producción se usarían certificados válidos emitidos por una CA confiable.
 
 ---
 
-## 31. Prueba de entrega final desde LAN
+## 34. Prueba de entrega final desde LAN
 
 Desde PC1 se envía un correo autenticado a `usuario2`:
 
@@ -1502,7 +1630,7 @@ Estos envíos deben pasar porque los usuarios se autentican en el Mail Relay y u
 
 ---
 
-## 32. Prueba de correo externo válido desde WAN
+## 35. Prueba de correo externo válido desde WAN
 
 Desde el contenedor temporal de prueba WAN:
 
@@ -1528,7 +1656,7 @@ Este correo debe llegar al Mail Server porque es correo externo dirigido a un us
 
 ---
 
-## 33. Spoofing desde WAN debe bloquearse en el relay
+## 36. Spoofing desde WAN debe bloquearse en el relay
 
 Desde el contenedor temporal WAN:
 
@@ -1543,7 +1671,7 @@ El Mail Server no debe recibir este mensaje.
 
 ---
 
-## 34. Open relay debe bloquearse en el relay
+## 37. Open relay debe bloquearse en el relay
 
 Desde el contenedor temporal WAN:
 
@@ -1559,75 +1687,67 @@ El Mail Server no debe recibir este mensaje.
 
 ---
 
-## 35. Ver correos almacenados
+## 38. Ver correos almacenados
 
 Listar todos los correos:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
 Leer correos nuevos:
 
 ```bash
-docker exec -it mail-server bash
-cat /home/usuario1/Maildir/new/*
-cat /home/usuario2/Maildir/new/*
+docker exec -it mail-server bash -c "cat /home/usuario1/Maildir/new/*"
+docker exec -it mail-server bash -c "cat /home/usuario2/Maildir/new/*"
 ```
 
 Contar correos:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f | wc -l
-docker exec -it mail-server bash
-find /home/usuario2/Maildir -type f | wc -l
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f | wc -l"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f | wc -l"
 ```
 
 Ver asuntos:
 
 ```bash
-docker exec -it mail-server bash
-grep -R "^Subject:" /home/usuario1/Maildir /home/usuario2/Maildir
+docker exec -it mail-server bash -c "grep -R '^Subject:' /home/usuario1/Maildir /home/usuario2/Maildir"
 ```
 
 ---
 
-## 36. Prueba de persistencia
+## 39. Prueba de persistencia
 
-Esta prueba verifica que los correos no se pierden después de detener y volver a levantar el contenedor.
+Esta prueba verifica que los correos no se pierden después de detener y volver a levantar el laboratorio.
 
 Primero, enviar correos a `usuario1` y `usuario2`.
 
 Luego verificar que existen:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
-Después detener el contenedor:
+Después detener el laboratorio:
 
 ```bash
-cd mail-server
-docker compose down
+./stop-lab.sh
 ```
 
 Levantarlo de nuevo:
 
 ```bash
-docker compose up -d --build
+./desplegar-todo.sh
 ```
 
 Verificar nuevamente:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
 Si los archivos siguen apareciendo, el volumen funciona correctamente.
@@ -1636,13 +1756,15 @@ No usar:
 
 ```bash
 docker compose down -v
+docker system prune --volumes
+docker volume prune -f
 ```
 
-porque elimina el volumen y borra los correos.
+porque estos comandos pueden eliminar el volumen y borrar los correos.
 
 ---
 
-## 37. Script de prueba WAN
+## 40. Script de prueba WAN
 
 Para simular un host externo en la WAN se agregó el script:
 
@@ -1677,7 +1799,7 @@ WAN test container -X-> Mail Server:143
 
 ---
 
-## 38. Sobre ping, telnet, nc, openssl y swaks
+## 41. Sobre ping, telnet, nc, openssl y swaks
 
 En esta infraestructura puede ocurrir que `ping` falle aunque SMTP o IMAP funcionen.
 
@@ -1697,7 +1819,7 @@ Telnet ya no es la herramienta principal para probar IMAP porque no valida cómo
 
 ---
 
-## 39. Troubleshooting
+## 42. Troubleshooting
 
 ### Error: red externa no encontrada
 
@@ -1733,18 +1855,15 @@ cap_add:
 Revisar en el Mail Server:
 
 ```bash
-docker exec -it mail-server bash
-ip route
-docker exec -it mail-server bash
-cat /var/log/mail.log
-docker exec -it mail-server bash
-service postfix status
+docker exec -it mail-server bash -c "ip route"
+docker exec -it mail-server bash -c "tail -n 100 /var/log/mail.log"
+docker exec -it mail-server bash -c "service postfix status || true"
 ```
 
 Revisar desde el relay:
 
 ```bash
-docker exec -it mail-relay bash -c "timeout 5 bash -c '</dev/tcp/192.168.100.40/25' && echo OK || echo FAIL"
+docker exec -it mail-relay bash -c "timeout 5 nc -vz 192.168.100.40 25"
 ```
 
 Si falla, revisar:
@@ -1763,15 +1882,13 @@ Rutas de retorno hacia 172.16.50.0/24
 Revisar servicio:
 
 ```bash
-docker exec -it mail-server bash
-service dovecot status
+docker exec -it mail-server bash -c "service dovecot status || true"
 ```
 
 Revisar puerto:
 
 ```bash
-docker exec -it mail-server bash
-ss -tlnp
+docker exec -it mail-server bash -c "ss -tlnp | grep 143"
 ```
 
 Debe aparecer el puerto:
@@ -1787,19 +1904,15 @@ Debe aparecer el puerto:
 Verificar usuario:
 
 ```bash
-docker exec -it mail-server bash
-id usuario1
-docker exec -it mail-server bash
-id usuario2
+docker exec -it mail-server bash -c "id usuario1"
+docker exec -it mail-server bash -c "id usuario2"
 ```
 
 Verificar que la contraseña actual sea la nueva:
 
 ```bash
-docker exec -it mail-server bash
-echo "usuario1:user1mail2026" | chpasswd
-docker exec -it mail-server bash
-echo "usuario2:user2mail2026" | chpasswd
+docker exec -it mail-server bash -c "echo 'usuario1:user1mail2026' | chpasswd"
+docker exec -it mail-server bash -c "echo 'usuario2:user2mail2026' | chpasswd"
 ```
 
 Probar con STARTTLS:
@@ -1860,7 +1973,16 @@ usuario1 -> user1mail2026
 usuario2 -> user2mail2026
 ```
 
-Si `openssl s_client -starttls imap` funciona pero Thunderbird no, el problema está en la configuración de Thunderbird o en la excepción del certificado.
+Si `openssl s_client -starttls imap` funciona pero Thunderbird no, el problema está en la configuración de Thunderbird, en la excepción del certificado o en el caché IMAP local.
+
+Para limpiar caché IMAP local de Thunderbird:
+
+```bash
+docker exec -it PC1 bash -c "pkill thunderbird || true"
+docker exec -it PC1 bash -c "rm -rf /root/.thunderbird/*/ImapMail"
+```
+
+Luego abrir Thunderbird nuevamente.
 
 ---
 
@@ -1898,17 +2020,14 @@ usuario@empresa.local
 Revisar si hay archivos en:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-docker exec -it mail-server bash
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
 Revisar logs:
 
 ```bash
-docker exec -it mail-server bash
-cat /var/log/mail.log
+docker exec -it mail-server bash -c "tail -n 100 /var/log/mail.log"
 ```
 
 ---
@@ -1918,7 +2037,7 @@ cat /var/log/mail.log
 Verificar que el volumen esté montado:
 
 ```bash
-docker inspect mail-server | grep -A 20 Mounts
+docker inspect mail-server | grep -A 30 Mounts
 ```
 
 Debe aparecer una entrada con destino:
@@ -1937,13 +2056,15 @@ No usar:
 
 ```bash
 docker compose down -v
+docker volume prune -f
+docker system prune --volumes
 ```
 
-porque elimina el volumen.
+porque eliminan volúmenes.
 
 ---
 
-## 40. Comandos útiles
+## 43. Comandos útiles
 
 Entrar al contenedor:
 
@@ -1968,15 +2089,13 @@ docker compose up -d --build
 Ver configuración activa de Postfix:
 
 ```bash
-docker exec -it mail-server bash
-postconf -n
+docker exec -it mail-server bash -c "postconf -n"
 ```
 
 Ver configuración activa de Dovecot:
 
 ```bash
-docker exec -it mail-server bash
-doveconf -n
+docker exec -it mail-server bash -c "doveconf -n"
 ```
 
 Ver configuración TLS de Dovecot:
@@ -1988,42 +2107,37 @@ docker exec -it mail-server bash -c "doveconf -n | grep -E 'ssl|disable_plaintex
 Ver cola de correo:
 
 ```bash
-docker exec -it mail-server bash
-mailq
+docker exec -it mail-server bash -c "mailq"
 ```
 
 Ver procesos:
 
 ```bash
-docker exec -it mail-server bash
-ps aux
+docker exec -it mail-server bash -c "ps aux"
 ```
 
 Ver puertos abiertos:
 
 ```bash
-docker exec -it mail-server bash
-ss -tlnp
+docker exec -it mail-server bash -c "ss -tlnp"
 ```
 
 Ver logs:
 
 ```bash
-docker exec -it mail-server bash
-tail -n 80 /var/log/mail.log
+docker exec -it mail-server bash -c "tail -n 80 /var/log/mail.log"
 ```
 
 Ver buzones:
 
 ```bash
-docker exec -it mail-server bash
-find /home/usuario1/Maildir -type f
-find /home/usuario2/Maildir -type f
+docker exec -it mail-server bash -c "find /home/usuario1/Maildir -type f"
+docker exec -it mail-server bash -c "find /home/usuario2/Maildir -type f"
 ```
 
 ---
 
-## 41. Integración con el proyecto general
+## 44. Integración con el proyecto general
 
 Este contenedor está diseñado para integrarse con el stack principal del proyecto de redes.
 
@@ -2035,24 +2149,25 @@ Requiere:
 - Reglas de firewall para SMTP e IMAP.
 - PCs con rutas hacia el firewall.
 - Política restrictiva con permisos explícitos.
+- Thunderbird persistente y preconfigurado automáticamente en PC1 y PC2.
 
 No debe conectarse directamente a la DMZ pública, porque eso rompería la segmentación de red.
 
 El despliegue global se realiza desde la raíz del proyecto:
 
 ```bash
-./desplegartodo.sh
+./desplegar-todo.sh
 ```
 
 La detención global se realiza con:
 
 ```bash
-./detener-lab.sh
+./stop-lab.sh
 ```
 
 ---
 
-## 42. Estado validado
+## 45. Estado validado
 
 Durante las pruebas se confirmó:
 
@@ -2063,6 +2178,7 @@ Durante las pruebas se confirmó:
 [OK] Dovecot exige STARTTLS para IMAP.
 [OK] El servidor tiene IP 192.168.100.40.
 [OK] El servidor enruta hacia otras redes vía 192.168.100.1.
+[OK] El servidor no usa gateway Docker .254.
 [OK] El Mail Relay alcanza al Mail Server por SMTP 25.
 [OK] PC1 puede leer correo mediante IMAP 143 con STARTTLS.
 [OK] PC2 puede leer correo mediante IMAP 143 con STARTTLS.
@@ -2078,11 +2194,13 @@ Durante las pruebas se confirmó:
 [OK] Los correos persisten después de detener y volver a levantar el contenedor.
 [OK] Los correos pueden consultarse desde los PCs mediante IMAP STARTTLS.
 [OK] Thunderbird puede leer correos desde el Mail Server usando IMAP STARTTLS.
+[OK] Thunderbird queda persistente en PC1 y PC2.
+[OK] Thunderbird queda preconfigurado automáticamente para usuario1 y usuario2.
 ```
 
 ---
 
-## 43. Resumen de seguridad del Mail Server
+## 46. Resumen de seguridad del Mail Server
 
 El Mail Server queda protegido en la DMZ privada. No autentica usuarios SMTP ni recibe tráfico SMTP directo desde LAN o WAN.
 

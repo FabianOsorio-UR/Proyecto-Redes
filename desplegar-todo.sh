@@ -69,7 +69,7 @@ run_script_step 2 "Levantando Web Server HTTPS y certificados del laboratorio...
 run_script_step 3 "Levantando DNS interno y DNS externo..." "$ROOT_DIR/DNS" "dns.sh"
 
 # LDAP joins the private DMZ and resolves ldap.misarchivos.com through internal DNS.
-run_script_step 4 "Levantando LDAP y phpLDAPadmin..." "$ROOT_DIR" "setup_ldap_pruebafw.sh"
+run_script_step 4 "Levantando LDAP y phpLDAPadmin..." "$ROOT_DIR/LDAP" "setup_ldap_pruebafw.sh"
 
 # Mail uses the DMZ networks created by the firewall. Start the mailbox before the relay.
 run_compose_step 5 "Levantando Mail Server..." "$ROOT_DIR/mail-server"

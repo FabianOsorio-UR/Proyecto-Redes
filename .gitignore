@@ -2,3 +2,9 @@
 web server/.DS_Store
 web server/html/.DS_Store
 web server/certs/
+entrypoint_ldap.sh
+entrypoint_php.sh
+setup_final.ldif
+LDAP/entrypoint_ldap.sh
+LDAP/entrypoint_php.sh
+LDAP/setup_final.ldif

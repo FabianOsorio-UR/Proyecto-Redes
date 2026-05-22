@@ -13,6 +13,10 @@ fi
 
 sysctl -w net.ipv4.ip_forward=1 >/dev/null 2>&1 || true
 
+# No SNATear tráfico hacia redes internas/DMZ — las PCs deben llegar con su IP real
+iptables -t nat -A POSTROUTING -s "$LAN_NET" -d 192.168.100.0/24 -o "$LAN_IF" -j RETURN 2>/dev/null || true
+iptables -t nat -A POSTROUTING -s "$LAN_NET" -d 172.16.50.0/24 -o "$LAN_IF" -j RETURN 2>/dev/null || true
+
 iptables -t nat -C POSTROUTING -s "$LAN_NET" ! -d "$LAN_NET" -o "$LAN_IF" -j SNAT --to-source "$PROXY_IP" 2>/dev/null || \
     iptables -t nat -A POSTROUTING -s "$LAN_NET" ! -d "$LAN_NET" -o "$LAN_IF" -j SNAT --to-source "$PROXY_IP"
 

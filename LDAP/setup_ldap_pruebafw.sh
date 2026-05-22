@@ -4,6 +4,9 @@
 # SCRIPT DE DESPLIEGUE LDAP CON ENTRYPOINTS PERSONALIZADOS
 # =====================================================================
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
 RED_DMZ_PRIV="firewall_dmz_priv_net"
 IP_FIREWALL="192.168.100.1" # El default via que deseas (.1)
 IP_DNS="192.168.100.20"
@@ -61,76 +64,114 @@ ou: Groups
 # --- USUARIOS PARA CONTABILIDAD (3) ---
 dn: cn=Juan Perez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Juan Perez
 sn: Perez
 uid: jperez
+uidNumber: 2001
+gidNumber: 5501
+homeDirectory: /home/jperez
+loginShell: /bin/bash
 userPassword: lunaakagami@
 
 dn: cn=Maria Lopez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Maria Lopez
 sn: Lopez
 uid: mlopez
+uidNumber: 2002
+gidNumber: 5501
+homeDirectory: /home/mlopez
+loginShell: /bin/bash
 userPassword: bait1234*
 
 dn: cn=Carlos Gomez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Carlos Gomez
 sn: Gomez
 uid: cgomez
+uidNumber: 2003
+gidNumber: 5501
+homeDirectory: /home/cgomez
+loginShell: /bin/bash
 userPassword: cgomez@2005
 
 # --- USUARIOS PARA RRHH (3) ---
 dn: cn=Ana Martinez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Ana Martinez
 sn: Martinez
 uid: amartinez
+uidNumber: 2004
+gidNumber: 5502
+homeDirectory: /home/amartinez
+loginShell: /bin/bash
 userPassword: gusano1234#
 
 dn: cn=Luis Rodriguez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Luis Rodriguez
 sn: Rodriguez
 uid: lrodriguez
+uidNumber: 2005
+gidNumber: 5502
+homeDirectory: /home/lrodriguez
+loginShell: /bin/bash
 userPassword: profeloquieromucho*
 
 dn: cn=Elena Sanchez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Elena Sanchez
 sn: Sanchez
 uid: esanchez
+uidNumber: 2006
+gidNumber: 5502
+homeDirectory: /home/esanchez
+loginShell: /bin/bash
 userPassword: drackomvp*
 
 # --- USUARIO PARA TECNOLOGIA (1) ---
 dn: cn=Pedro Ramirez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
+objectClass: posixAccount
 cn: Pedro Ramirez
 sn: Ramirez
 uid: pramirez
+uidNumber: 2007
+gidNumber: 5503
+homeDirectory: /home/pramirez
+loginShell: /bin/bash
 userPassword: juapainfiel*
 
 # --- GRUPO: CONTABILIDAD (3 miembros) ---
 dn: cn=contabilidad,ou=Groups,dc=ejemplo,dc=com
-objectClass: groupOfNames
+objectClass: posixGroup
 cn: contabilidad
-member: cn=Juan Perez,ou=People,dc=ejemplo,dc=com
-member: cn=Maria Lopez,ou=People,dc=ejemplo,dc=com
-member: cn=Carlos Gomez,ou=People,dc=ejemplo,dc=com
+gidNumber: 5501
+memberUid: jperez
+memberUid: mlopez
+memberUid: cgomez
 
 # --- GRUPO: RRHH (3 miembros) ---
 dn: cn=RRHH,ou=Groups,dc=ejemplo,dc=com
-objectClass: groupOfNames
+objectClass: posixGroup
 cn: RRHH
-member: cn=Ana Martinez,ou=People,dc=ejemplo,dc=com
-member: cn=Luis Rodriguez,ou=People,dc=ejemplo,dc=com
-member: cn=Elena Sanchez,ou=People,dc=ejemplo,dc=com
+gidNumber: 5502
+memberUid: amartinez
+memberUid: lrodriguez
+memberUid: esanchez
 
 # --- GRUPO: TECNOLOGIA (1 miembro) ---
 dn: cn=tecnologia,ou=Groups,dc=ejemplo,dc=com
-objectClass: groupOfNames
+objectClass: posixGroup
 cn: tecnologia
-member: cn=Pedro Ramirez,ou=People,dc=ejemplo,dc=com
+gidNumber: 5503
+memberUid: pramirez
 EOF
 
 
@@ -184,6 +225,3 @@ echo "---"
 echo "Comprobando tabla de rutas real dentro de phpldapadmin-pruebas:"
 sleep 2
 docker exec phpldapadmin-pruebas ip route
-
-
-

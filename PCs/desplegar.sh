@@ -74,7 +74,7 @@ docker exec PC1 bash -c "ip route add default via 220.200.20.10 dev eth0 || true
 docker exec PC1 bash -c "ip route add 192.168.65.0/24 via 220.200.20.254 dev eth0 || true"
 docker exec PC1 bash -c "ip route add 10.38.32.0/24 via 220.200.20.10 || true"
 docker exec PC1 bash -c "ip route add 172.16.50.0/24 via 220.200.20.10 || true"
-docker exec PC1 bash -c "ip route add 192.168.100.0/24 via 220.200.20.10 || true"
+docker exec PC1 bash -c "ip route add 192.168.100.0/24 via 220.200.20.1 || true"
 
 # Rutas de PC2 por el firewall de LAN. Docker Desktop host stays on .254
 # so published VNC/noVNC ports can return to localhost.
@@ -83,7 +83,7 @@ docker exec PC2 bash -c "ip route add default via 220.200.20.10 dev eth0 || true
 docker exec PC2 bash -c "ip route add 192.168.65.0/24 via 220.200.20.254 dev eth0 || true"
 docker exec PC2 bash -c "ip route add 10.38.32.0/24 via 220.200.20.10 || true"
 docker exec PC2 bash -c "ip route add 172.16.50.0/24 via 220.200.20.10 || true"
-docker exec PC2 bash -c "ip route add 192.168.100.0/24 via 220.200.20.10 || true"
+docker exec PC2 bash -c "ip route add 192.168.100.0/24 via 220.200.20.1 || true"
 
 echo -e "${GREEN}[✔] Rutas configuradas. Verificando salida por proxy y retorno al host Docker...${NC}"
 

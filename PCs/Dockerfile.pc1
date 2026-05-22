@@ -21,6 +21,38 @@ RUN useradd -m -s /bin/bash redes20261
 
 # 5. Configuración estética (Prompt para el usuario limitado)
 RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;32m\]$ \[\e[0m\]"' >> /home/redes20261/.bashrc
+# 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)
+RUN apt-get update && apt-get install -y \
+    firefox-esr \
+    wireshark \
+    nmap \
+    john \
+    netcat-traditional \
+    && apt-get clean
+
+# herramientas correo
+
+RUN apt-get update && apt-get install -y \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    telnet \
+    netcat-openbsd \
+    curl \
+    wget \
+    dnsutils \
+    mutt \
+    mailutils \
+    thunderbird \
+    swaks \
+    firefox-esr \
+    && rm -rf /var/lib/apt/lists/*
+# 6. Configuración estética (Prompt especial para el usuario limitado)
+RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;32m\]$ \[\e[0m\]"' >> /home/redes20261/.bashrc
+# 6.1 Prompt de root para diferenciarlo del usuario limitado
+# RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
 
 # 6. Copiar script de arranque
 COPY entrypoint_pc1.sh /entrypoint.sh

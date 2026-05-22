@@ -9,41 +9,34 @@ set -euo pipefail
 # - Usa redes ya creadas por el firewall.
 # - Fuerza gateway .1 para NO saltarse el firewall.
 # ============================================================
+ip route del default || true
+ip route add default via 172.16.50.1 dev eth0
+
+# DNS primario interno  : 192.168.100.20  
+# DNS secundario externo: 172.16.50.20    
+# Web DMZ publica       : 172.16.50.10    
+# Relay correo DMZ      : 172.16.50.30    
+# Archivos interno      : 192.168.100.30  
 
 LAB_DIR="$PWD/dns-lab-secure"
 IMAGE_NAME="bind9-secure-lab:1.0"
 
-# ============================================================
-# REDES DOCKER YA EXISTENTES
-# ============================================================
+# Redes Docker
+PUBLIC_NET_NAME="firewall_dmz_pub_net"
+PRIVATE_NET_NAME="firewall_dmz_priv_net"
+PUBLIC_SUBNET="172.16.50.0/24"
+#PRIVATE_SUBNET="192.168.102.0/24"
+PRIVATE_SUBNET="192.168.100.0/24"
 
-PUBLIC_NET_NAME="${PUBLIC_NET_NAME:-}"
-PRIVATE_NET_NAME="${PRIVATE_NET_NAME:-}"
-
-if [ -z "$PUBLIC_NET_NAME" ] || [ -z "$PRIVATE_NET_NAME" ]; then
-  echo "ERROR: Debes indicar los nombres de las redes Docker."
-  echo ""
-  echo "Primero revisa:"
-  echo "docker network ls"
-  echo ""
-  echo "Luego ejecuta:"
-  echo "PUBLIC_NET_NAME=red_dmz PRIVATE_NET_NAME=red_privada bash dns.sh"
-  exit 1
-fi
-
-# ============================================================
-# IPs DEL PROYECTO
-# ============================================================
-
-# DMZ pública
+# IPs del proyecto
 WEB_IP="172.16.50.10"
 DNS_SLAVE_PUBLIC_IP="172.16.50.20"
 MAIL_RELAY_IP="172.16.50.30"
-
-# Red interna
+#DNS_MASTER_PRIVATE_IP="192.168.102.20"
 DNS_MASTER_PRIVATE_IP="192.168.100.20"
-DNS_SLAVE_PRIVATE_IP="192.168.100.21"
-
+#DNS_SLAVE_PRIVATE_IP="192.168.102.21"   
+DNS_SLAVE_PRIVATE_IP="192.168.100.21"   
+#FILE_SERVER_IP="192.168.100.40"          
 FILE_SERVER_IP="192.168.100.30"
 LDAP_SERVER_IP="192.168.100.10"
 
@@ -66,109 +59,90 @@ ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.110.0/24; 220.200.20.0/24
 # VALIDACIÓN DOCKER
 # ============================================================
 
-echo "[1/10] Verificando Docker..."
-
+echo "[1/9] Verificando Docker..."
 if ! command -v docker >/dev/null 2>&1; then
-  echo "ERROR: Docker no está instalado."
+  echo "ERROR: Docker no está instalado. Instálalo primero: sudo apt install docker.io -y"
   exit 1
 fi
 
 if ! docker info >/dev/null 2>&1; then
-  echo "ERROR: Docker no está corriendo."
+  echo "ERROR: Docker no está corriendo o tu usuario no tiene permisos."
+  echo "Prueba: sudo systemctl start docker"
+  echo "O ejecuta este script con sudo."
   exit 1
 fi
 
-# ============================================================
-# LIMPIEZA
-# ============================================================
-
-echo "[2/10] Limpiando contenedores DNS anteriores..."
-
+echo "[2/9] Limpiando contenedores DNS anteriores..."
 docker rm -f dns-master dns-slave >/dev/null 2>&1 || true
-
 rm -rf "$LAB_DIR"
+mkdir -p "$LAB_DIR/master" "$LAB_DIR/slave"
 
-mkdir -p "$LAB_DIR/master"
-mkdir -p "$LAB_DIR/slave"
-
-# ============================================================
-# DOCKERFILE
-# ============================================================
-
-echo "[3/10] Creando imagen Docker con BIND9..."
-
+echo "[3/9] Creando imagen Docker con BIND9..."
 cat > "$LAB_DIR/Dockerfile" <<'EOF'
 FROM ubuntu:22.04
-
 ENV DEBIAN_FRONTEND=noninteractive
-
 RUN apt-get update \
     && apt-get install -y bind9 bind9utils dnsutils iproute2 procps ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-
 RUN mkdir -p /var/cache/bind /var/log/named /run/named \
     && chown -R bind:bind /var/cache/bind /var/log/named /run/named
-
 CMD ["named", "-g", "-c", "/etc/bind/named.conf", "-u", "bind"]
 EOF
 
 docker build -t "$IMAGE_NAME" "$LAB_DIR" >/dev/null
 
-# ============================================================
-# VALIDAR REDES
-# ============================================================
-
-echo "[4/10] Verificando redes Docker..."
-
+echo "[4/9] Verificando redes Docker existentes del firewall..."
 if ! docker network inspect "$PUBLIC_NET_NAME" >/dev/null 2>&1; then
-  echo "ERROR: No existe red pública: $PUBLIC_NET_NAME"
+  echo "ERROR: No existe la red $PUBLIC_NET_NAME. Levanta primero el firewall."
   exit 1
 fi
 
 if ! docker network inspect "$PRIVATE_NET_NAME" >/dev/null 2>&1; then
-  echo "ERROR: No existe red privada: $PRIVATE_NET_NAME"
+  echo "ERROR: No existe la red $PRIVATE_NET_NAME. Levanta primero el firewall."
   exit 1
 fi
 
-# ============================================================
-# DNS MASTER
-# ============================================================
 
-echo "[5/10] Generando configuración DNS MASTER..."
-
+echo "[5/9] Generando configuración segura del DNS MASTER..."
 cat > "$LAB_DIR/master/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
+    # listen-on { 127.0.0.1; ${DNS_MASTER_PRIVATE_IP}; };
     listen-on { any; };
     listen-on-v6 { none; };
 
+    # Evita open resolver
     allow-query { ${ALLOWED_ACL} };
+    #allow-recursion { ${ALLOWED_ACL} };
+    #allow-query-cache { ${ALLOWED_ACL} };
+    #recursion yes;
 
-    # Evitar Open Resolver
+    # Forwarders para resolver dominios externos no definidos localmente.
+    #forwarders { 8.8.8.8; 1.1.1.1; };
+
     allow-recursion { none; };
     allow-query-cache { none; };
     recursion no;
 
-    # Bloqueo global AXFR
+    # Bloqueo global de transferencia; cada zona define excepciones si aplica.
     allow-transfer { none; };
 
-    # Anti fingerprinting
+    # Anti-fingerprinting.
     version "not disclosed";
     hostname "hidden";
     server-id none;
 
-    # DNSSEC
+    # Mitigación de cache poisoning.
     dnssec-validation auto;
-
     max-cache-ttl 3600;
     max-ncache-ttl 300;
 
-    # Reduce amplificación
+    # Reduce superficie de respuesta/amplificación.
     minimal-responses yes;
     max-udp-size 512;
 
-    # Rate limit
+    # Rate limiting básico contra floods/amplificación.
     rate-limit {
         responses-per-second 5;
         window 5;
@@ -195,7 +169,6 @@ logging {
 zone "eltiempo.com" {
     type master;
     file "/etc/bind/db.eltiempo.com";
-
     allow-transfer { ${DNS_SLAVE_PRIVATE_IP}; };
     also-notify { ${DNS_SLAVE_PRIVATE_IP}; };
 };
@@ -203,7 +176,6 @@ zone "eltiempo.com" {
 zone "micorreo.com" {
     type master;
     file "/etc/bind/db.micorreo.com";
-
     allow-transfer { ${DNS_SLAVE_PRIVATE_IP}; };
     also-notify { ${DNS_SLAVE_PRIVATE_IP}; };
 };
@@ -211,103 +183,82 @@ zone "micorreo.com" {
 zone "misarchivos.com" {
     type master;
     file "/etc/bind/db.misarchivos.com";
-
+    # Esta zona interna NO se transfiere al DNS público secundario.
     allow-transfer { none; };
 };
 EOF
 
-# ============================================================
-# ZONA ELTIEMPO
-# ============================================================
-
 cat > "$LAB_DIR/master/db.eltiempo.com" <<EOF
 \$TTL 604800
+@   IN  SOA dns-master.eltiempo.com. admin.eltiempo.com. (
+        2026042801 ; Serial
+        604800     ; Refresh
+        86400      ; Retry
+        2419200    ; Expire
+        604800 )   ; Negative Cache TTL
 
-@ IN SOA dns-master.eltiempo.com. admin.eltiempo.com. (
-    2026052001
-    604800
-    86400
-    2419200
-    604800 )
+@           IN  NS      dns-master.eltiempo.com.
+@           IN  NS      dns-slave.eltiempo.com.
 
-@           IN NS dns-master.eltiempo.com.
-@           IN NS dns-slave.eltiempo.com.
-
-dns-master  IN A  ${DNS_MASTER_PRIVATE_IP}
-dns-slave   IN A  ${DNS_SLAVE_PUBLIC_IP}
-
-@           IN A  ${WEB_IP}
-www         IN A  ${WEB_IP}
+dns-master  IN  A       ${DNS_MASTER_PRIVATE_IP}
+dns-slave   IN  A       ${DNS_SLAVE_PUBLIC_IP}
+www         IN  A       ${WEB_IP}
 EOF
-
-# ============================================================
-# ZONA CORREO
-# ============================================================
 
 cat > "$LAB_DIR/master/db.micorreo.com" <<EOF
 \$TTL 604800
+@   IN  SOA dns-master.micorreo.com. admin.micorreo.com. (
+        2026042801 ; Serial
+        604800
+        86400
+        2419200
+        604800 )
 
-@ IN SOA dns-master.micorreo.com. admin.micorreo.com. (
-    2026052001
-    604800
-    86400
-    2419200
-    604800 )
+@           IN  NS      dns-master.micorreo.com.
+@           IN  NS      dns-slave.micorreo.com.
+@           IN  MX 10   mail.micorreo.com.
 
-@           IN NS dns-master.micorreo.com.
-@           IN NS dns-slave.micorreo.com.
-
-@           IN MX 10 mail.micorreo.com.
-
-dns-master  IN A ${DNS_MASTER_PRIVATE_IP}
-dns-slave   IN A ${DNS_SLAVE_PUBLIC_IP}
-
-@           IN A ${MAIL_RELAY_IP}
-www         IN A ${MAIL_RELAY_IP}
-mail        IN A ${MAIL_RELAY_IP}
-relay       IN A ${MAIL_RELAY_IP}
+dns-master  IN  A       ${DNS_MASTER_PRIVATE_IP}
+dns-slave   IN  A       ${DNS_SLAVE_PUBLIC_IP}
+@           IN  A       ${MAIL_RELAY_IP}
+www         IN  A       ${MAIL_RELAY_IP}
+mail        IN  A       ${MAIL_RELAY_IP}
+relay       IN  A       ${MAIL_RELAY_IP}
 EOF
-
-# ============================================================
-# ZONA ARCHIVOS + LDAP
-# ============================================================
 
 cat > "$LAB_DIR/master/db.misarchivos.com" <<EOF
 \$TTL 604800
+@   IN  SOA dns-master.misarchivos.com. admin.misarchivos.com. (
+        2026042801 ; Serial
+        604800
+        86400
+        2419200
+        604800 )
 
-@ IN SOA dns-master.misarchivos.com. admin.misarchivos.com. (
-    2026052001
-    604800
-    86400
-    2419200
-    604800 )
+@           IN  NS      dns-master.misarchivos.com.
 
-@           IN NS dns-master.misarchivos.com.
-
-dns-master  IN A ${DNS_MASTER_PRIVATE_IP}
-
-@           IN A ${FILE_SERVER_IP}
-www         IN A ${FILE_SERVER_IP}
-files       IN A 192.168.100.10
-
-ldap        
+dns-master  IN  A       ${DNS_MASTER_PRIVATE_IP}
+@           IN  A       ${FILE_SERVER_IP}
+www         IN  A       ${FILE_SERVER_IP}
+files       IN  A       ${FILE_SERVER_IP}
 EOF
 
-# ============================================================
-# DNS SLAVE
-# ============================================================
 
-echo "[6/10] Generando configuración DNS SLAVE..."
-
+echo "[6/9] Generando configuración segura del DNS SLAVE..."
 cat > "$LAB_DIR/slave/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
 
+    # listen-on { 127.0.0.1; ${DNS_SLAVE_PUBLIC_IP}; ${DNS_SLAVE_PRIVATE_IP}; };
     listen-on { any; };
     listen-on-v6 { none; };
 
     allow-query { ${ALLOWED_ACL} };
+    #allow-recursion { ${ALLOWED_ACL} };
+    #allow-query-cache { ${ALLOWED_ACL} };
+    #recursion yes;
 
+    #forwarders { 8.8.8.8; 1.1.1.1; };
     allow-recursion { none; };
     allow-query-cache { none; };
     recursion no;
@@ -317,6 +268,10 @@ options {
     version "not disclosed";
     hostname "hidden";
     server-id none;
+
+    #dnssec-validation auto;
+    #max-cache-ttl 3600;
+    #max-ncache-ttl 300;
 
     minimal-responses yes;
     max-udp-size 512;
@@ -346,84 +301,37 @@ logging {
 
 zone "eltiempo.com" {
     type slave;
-
     masters { ${DNS_MASTER_PRIVATE_IP}; };
-
     file "/var/cache/bind/db.eltiempo.com";
 };
 
 zone "micorreo.com" {
     type slave;
-
     masters { ${DNS_MASTER_PRIVATE_IP}; };
-
     file "/var/cache/bind/db.micorreo.com";
 };
 EOF
 
-# ============================================================
-# LEVANTAR CONTENEDORES
-# ============================================================
 
-echo "[7/10] Levantando contenedores DNS..."
-
-docker run -d \
-  --name dns-master \
-  --cap-add NET_ADMIN \
-  --network "$PRIVATE_NET_NAME" \
-  --ip "$DNS_MASTER_PRIVATE_IP" \
+echo "[7/9] Levantando contenedores DNS..."
+docker run -d --name dns-master \
+  --network "$PRIVATE_NET_NAME" --ip "$DNS_MASTER_PRIVATE_IP" \
   -v "$LAB_DIR/master/named.conf:/etc/bind/named.conf:ro" \
   -v "$LAB_DIR/master/db.eltiempo.com:/etc/bind/db.eltiempo.com:ro" \
   -v "$LAB_DIR/master/db.micorreo.com:/etc/bind/db.micorreo.com:ro" \
   -v "$LAB_DIR/master/db.misarchivos.com:/etc/bind/db.misarchivos.com:ro" \
   "$IMAGE_NAME" >/dev/null
 
-docker run -d \
-  --name dns-slave \
-  --cap-add NET_ADMIN \
-  --network "$PUBLIC_NET_NAME" \
-  --ip "$DNS_SLAVE_PUBLIC_IP" \
+docker run -d --name dns-slave \
+  --network "$PUBLIC_NET_NAME" --ip "$DNS_SLAVE_PUBLIC_IP" \
   -v "$LAB_DIR/slave/named.conf:/etc/bind/named.conf:ro" \
   "$IMAGE_NAME" >/dev/null
 
-# Conecta slave a la red privada
-docker network connect \
-  --ip "$DNS_SLAVE_PRIVATE_IP" \
-  "$PRIVATE_NET_NAME" \
-  dns-slave
+docker network connect --ip "$DNS_SLAVE_PRIVATE_IP" "$PRIVATE_NET_NAME" dns-slave
 
 sleep 5
 
-# ============================================================
-# GATEWAYS FIREWALL
-# ============================================================
-
-echo "[8/10] Configurando gateways firewall (.1)..."
-
-# MASTER
-docker exec dns-master bash -c "ip route del default || true"
-
-docker exec dns-master bash -c \
-"ip route add default via ${DNS_MASTER_GATEWAY} dev eth0 || true"
-
-# SLAVE
-docker exec dns-slave bash -c "ip route del default || true"
-
-docker exec dns-slave bash -c \
-"ip route add default via ${DNS_SLAVE_GATEWAY} dev eth0 || true"
-
-echo "--- Rutas dns-master ---"
-docker exec dns-master ip route
-
-echo "--- Rutas dns-slave ---"
-docker exec dns-slave ip route
-
-# ============================================================
-# VALIDACIÓN
-# ============================================================
-
-echo "[9/10] Validando configuración..."
-
+echo "[8/9] Validando configuración dentro de los contenedores..."
 docker exec dns-master named-checkconf /etc/bind/named.conf
 
 docker exec dns-master named-checkzone \
@@ -468,18 +376,29 @@ docker exec dns-slave dig +short \
 
 echo ""
 echo "============================================================"
-echo "DNS MASTER : ${DNS_MASTER_PRIVATE_IP}"
-echo "DNS SLAVE  : ${DNS_SLAVE_PUBLIC_IP}"
+echo "LAB DNS SEGURO LEVANTADO"
+echo "============================================================"
+echo "DNS Master: ${DNS_MASTER_PRIVATE_IP}"
+echo "DNS Slave : ${DNS_SLAVE_PUBLIC_IP}"
 echo ""
-echo "Gateway MASTER -> ${DNS_MASTER_GATEWAY}"
-echo "Gateway SLAVE  -> ${DNS_SLAVE_GATEWAY}"
+echo "Resoluciones esperadas:"
+echo "www.eltiempo.com  -> ${WEB_IP}"
+echo "micorreo.com      -> ${MAIL_RELAY_IP}"
+echo "misarchivos.com   -> ${FILE_SERVER_IP} (solo en master)"
 echo ""
-echo "Flujo esperado:"
-echo "PC1 -> DNS -> www.eltiempo.com -> WEB"
+echo "Pruebas manuales desde Ubuntu host:"
+echo "dig @${DNS_MASTER_PRIVATE_IP} www.eltiempo.com"
+echo "dig @${DNS_MASTER_PRIVATE_IP} micorreo.com"
+echo "dig @${DNS_MASTER_PRIVATE_IP} misarchivos.com"
+echo "dig @${DNS_SLAVE_PUBLIC_IP} www.eltiempo.com"
+echo "dig @${DNS_SLAVE_PUBLIC_IP} micorreo.com"
 echo ""
-echo "PC1 debe usar:"
-echo "DNS     : ${DNS_MASTER_PRIVATE_IP}"
-echo "Gateway : 192.168.110.1"
+echo "Logs:"
+echo "docker exec -it dns-master tail -f /var/log/named/dns.log"
+echo "docker exec -it dns-slave tail -f /var/log/named/dns.log"
 echo ""
-echo "TODO el tráfico pasa por el firewall .1"
+echo "Seguridad AXFR:"
+echo "docker exec -it dns-slave dig axfr eltiempo.com @${DNS_MASTER_PRIVATE_IP}"
+echo "docker exec -it dns-slave dig axfr micorreo.com @${DNS_MASTER_PRIVATE_IP}"
+echo "docker exec -it dns-slave dig axfr misarchivos.com @${DNS_MASTER_PRIVATE_IP}" 
 echo "============================================================"

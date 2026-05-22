@@ -60,7 +60,10 @@ RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\
 # 6.1 Prompt de root para diferenciarlo del usuario limitado
 # RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
 
-# 6. Copiar script de arranque
+# 6. Copiar CA del laboratorio (generada por setup.sh del web server)
+COPY lab-ca.crt /usr/local/share/ca-certificates/lab-ca.crt
+
+# 7. Copiar script de arranque
 COPY entrypoint_pc1.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 

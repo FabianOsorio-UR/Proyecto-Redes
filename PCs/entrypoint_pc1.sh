@@ -108,7 +108,7 @@ if [ -n "$LAN_IF" ]; then
     ip route add default via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
     ip route add "$DOCKER_HOST_NET" via "$DOCKER_HOST_GW" dev "$LAN_IF" 2>/dev/null || true
     ip route add 192.168.100.0/24 via 220.200.20.1 dev "$LAN_IF" 2>/dev/null || true
-    ip route add 172.16.50.0/24 via 220.200.20.1 dev "$LAN_IF" 2>/dev/null || true
+    ip route add 172.16.50.0/24 via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
     ip route add 10.38.32.0/24 via 220.200.20.1 dev "$LAN_IF" 2>/dev/null || true
 fi
 echo "nameserver 172.16.50.20" > /etc/resolv.conf

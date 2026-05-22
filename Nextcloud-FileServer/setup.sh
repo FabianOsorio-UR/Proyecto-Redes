@@ -259,6 +259,7 @@ done
 
 if docker compose exec -T nextcloud curl -sf http://localhost/status.php 2>/dev/null | grep -q '"installed":true'; then
     bash "$SCRIPT_DIR/configure-ldap.sh" /opt/nextcloud
+    bash "$SCRIPT_DIR/setup-folders.sh" /opt/nextcloud
 
     if docker compose exec -T -u www-data nextcloud php occ user:list 2>/dev/null | grep -q "${NC_USER}"; then
         log "Usuario '${NC_USER}' ya existe, omitiendo creacion"

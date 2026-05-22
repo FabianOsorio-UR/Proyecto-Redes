@@ -58,8 +58,17 @@ fi
 
 export NEXTCLOUD_STATE_ROOT="$STATE_DIR"
 cd "$SCRIPT_DIR"
+
+# Limpiar contenedores/redes huerfanos de deploys anteriores (idempotente)
+docker compose down --remove-orphans 2>/dev/null || true
+# Forzar eliminacion por nombre en caso de que vengan de otro proyecto compose
+for c in nextcloud_db nextcloud_app nextcloud_proxy; do
+    docker rm -f "$c" 2>/dev/null || true
+done
+
 docker compose up --build -d
 bash "$SCRIPT_DIR/configure-ldap.sh" "$SCRIPT_DIR"
+bash "$SCRIPT_DIR/setup-folders.sh" "$SCRIPT_DIR"
 
 echo "Nextcloud del laboratorio desplegado en la DMZ privada."
 echo "Las PCs deben entrar por https://misarchivos.com via web-proxy."

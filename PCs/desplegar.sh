@@ -19,16 +19,23 @@ docker rm -f PC1 PC2 2>/dev/null || true
 LAN_NET="lan_net"
 echo -e "${GREEN}[✔] Usando red dedicada: $LAN_NET${NC}"
 
-if [ ! -f "$LAB_CA" ]; then
-    echo -e "${YELLOW}[!] No existe $LAB_CA. Ejecuta primero setup.sh del servidor web para generar la CA HTTPS.${NC}"
+# Copiar CA al contexto de build para que quede dentro de la imagen
+if [ -f "$LAB_CA" ]; then
+    cp "$LAB_CA" "$SCRIPT_DIR/lab-ca.crt"
+    echo -e "${GREEN}[✔] CA del laboratorio copiada a la imagen.${NC}"
 else
-    LAB_CA_MOUNT=(-v "$LAB_CA:/usr/local/share/ca-certificates/lab-ca.crt:ro")
+    # Placeholder vacío para que Docker build no falle; entrypoint lo maneja
+    touch "$SCRIPT_DIR/lab-ca.crt"
+    echo -e "${YELLOW}[!] No existe $LAB_CA. La CA no estará disponible en las PCs.${NC}"
 fi
 
 # 3. Construcción de imágenes
 echo -e "${GREEN}[2/5] Construyendo imágenes de PC1 y PC2...${NC}"
 docker build -t pc1-kali-final -f "$SCRIPT_DIR/Dockerfile.pc1" "$SCRIPT_DIR"
 docker build -t pc2-ubuntu-final -f "$SCRIPT_DIR/Dockerfile.pc2" "$SCRIPT_DIR"
+
+# Limpiar CA temporal del contexto de build
+rm -f "$SCRIPT_DIR/lab-ca.crt"
 
 # 4. Lanzamiento de PC1 (Kali)
 echo -e "${GREEN}[3/5] Lanzando PC1 - Kali (.20)...${NC}"
@@ -41,7 +48,6 @@ docker run -itd \
     --dns 172.16.50.20 \
     -e WEB_USER="redes20261" \
     -e WEB_PASS="b@iti01o76i*" \
-    "${LAB_CA_MOUNT[@]}" \
     -v pc1_thunderbird:/root/.thunderbird \
     -v pc1_thunderbird_cache:/root/.cache/thunderbird \
     -p 5901:5900 \
@@ -57,7 +63,6 @@ docker run -itd \
     --network "$LAN_NET" \
     --ip 220.200.20.30 \
     --dns 172.16.50.20 \
-    "${LAB_CA_MOUNT[@]}" \
     -v pc2_thunderbird:/root/.thunderbird \
     -v pc2_thunderbird_cache:/root/.cache/thunderbird \
     -p 5902:5900 \

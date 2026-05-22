@@ -15,6 +15,13 @@ log "=== Iniciando configuracion del servidor Nextcloud ==="
 
 # -- 1. Actualizar el sistema --------------------------------
 log "Actualizando el sistema..."
+if [ -f /etc/apt/sources.list.d/docker.list ]; then
+    if grep -q "kali-rolling" /etc/apt/sources.list.d/docker.list 2>/dev/null || \
+       ! grep -q "$(. /etc/os-release && echo "${ID}")" /etc/apt/sources.list.d/docker.list 2>/dev/null; then
+        log "Eliminando repo Docker invalido de ejecucion anterior..."
+        rm -f /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.gpg
+    fi
+fi
 apt update && apt upgrade -y
 
 # -- 2. Instalar dependencias --------------------------------
@@ -24,25 +31,53 @@ apt install -y curl gnupg2 ca-certificates lsb-release \
     fail2ban net-tools ufw openssl
 
 # -- 3. Instalar Docker --------------------------------------
-log "Instalando Docker..."
-install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | \
-    gpg --dearmor -o /etc/apt/keyrings/docker.gpg
-chmod a+r /etc/apt/keyrings/docker.gpg
+if command -v docker &>/dev/null; then
+    log "Docker ya instalado, omitiendo instalacion..."
+else
+    log "Instalando Docker..."
+    . /etc/os-release
 
-echo \
-  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
-  https://download.docker.com/linux/ubuntu \
-  $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
-  tee /etc/apt/sources.list.d/docker.list > /dev/null
+    install -m 0755 -d /etc/apt/keyrings
+    rm -f /etc/apt/keyrings/docker.gpg
 
-apt update
-apt install -y docker-ce docker-ce-cli containerd.io \
-    docker-buildx-plugin docker-compose-plugin
+    case "$ID" in
+        ubuntu)
+            DOCKER_DISTRO="ubuntu"
+            DOCKER_CODENAME="$VERSION_CODENAME"
+            ;;
+        kali)
+            DOCKER_DISTRO="debian"
+            DOCKER_CODENAME="bookworm"
+            ;;
+        debian)
+            DOCKER_DISTRO="debian"
+            DOCKER_CODENAME="$VERSION_CODENAME"
+            ;;
+        *)
+            log "ADVERTENCIA: Distro '$ID' no reconocida. Usando repo Debian..."
+            DOCKER_DISTRO="debian"
+            DOCKER_CODENAME="${VERSION_CODENAME:-bookworm}"
+            ;;
+    esac
 
-systemctl enable docker
-systemctl start docker
-log "Docker instalado correctamente"
+    curl -fsSL "https://download.docker.com/linux/${DOCKER_DISTRO}/gpg" | \
+        gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+    chmod a+r /etc/apt/keyrings/docker.gpg
+
+    echo \
+      "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] \
+      https://download.docker.com/linux/${DOCKER_DISTRO} \
+      ${DOCKER_CODENAME} stable" | \
+      tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+    apt update
+    apt install -y docker-ce docker-ce-cli containerd.io \
+        docker-buildx-plugin docker-compose-plugin
+
+    systemctl enable docker
+    systemctl start docker
+    log "Docker instalado correctamente"
+fi
 
 # -- 4. Crear estructura de directorios ----------------------
 log "Creando estructura de directorios..."

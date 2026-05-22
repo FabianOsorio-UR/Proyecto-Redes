@@ -9,8 +9,6 @@ set -euo pipefail
 # - Usa redes ya creadas por el firewall.
 # - Fuerza gateway .1 para NO saltarse el firewall.
 # ============================================================
-ip route del default || true
-ip route add default via 172.16.50.1 dev eth0
 
 # DNS primario interno  : 192.168.100.20  
 # DNS secundario externo: 172.16.50.20    
@@ -53,13 +51,13 @@ DNS_SLAVE_GATEWAY="172.16.50.1"
 # ACL DNS
 # ============================================================
 
-ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 192.168.110.0/24; 220.200.20.0/24;"
+ALLOWED_ACL="172.16.50.0/24; 192.168.100.0/24; 220.200.20.0/24;"
 
 # ============================================================
 # VALIDACIÓN DOCKER
 # ============================================================
 
-echo "[1/9] Verificando Docker..."
+echo "[1/10] Verificando Docker..."
 if ! command -v docker >/dev/null 2>&1; then
   echo "ERROR: Docker no está instalado. Instálalo primero: sudo apt install docker.io -y"
   exit 1
@@ -72,12 +70,12 @@ if ! docker info >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "[2/9] Limpiando contenedores DNS anteriores..."
+echo "[2/10] Limpiando contenedores DNS anteriores..."
 docker rm -f dns-master dns-slave >/dev/null 2>&1 || true
 rm -rf "$LAB_DIR"
 mkdir -p "$LAB_DIR/master" "$LAB_DIR/slave"
 
-echo "[3/9] Creando imagen Docker con BIND9..."
+echo "[3/10] Creando imagen Docker con BIND9..."
 cat > "$LAB_DIR/Dockerfile" <<'EOF'
 FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
@@ -91,7 +89,7 @@ EOF
 
 docker build -t "$IMAGE_NAME" "$LAB_DIR" >/dev/null
 
-echo "[4/9] Verificando redes Docker existentes del firewall..."
+echo "[4/10] Verificando redes Docker existentes del firewall..."
 if ! docker network inspect "$PUBLIC_NET_NAME" >/dev/null 2>&1; then
   echo "ERROR: No existe la red $PUBLIC_NET_NAME. Levanta primero el firewall."
   exit 1
@@ -103,7 +101,7 @@ if ! docker network inspect "$PRIVATE_NET_NAME" >/dev/null 2>&1; then
 fi
 
 
-echo "[5/9] Generando configuración segura del DNS MASTER..."
+echo "[5/10] Generando configuración segura del DNS MASTER..."
 cat > "$LAB_DIR/master/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
@@ -245,7 +243,7 @@ ldap        IN  A       192.168.100.10
 EOF
 
 
-echo "[6/9] Generando configuración segura del DNS SLAVE..."
+echo "[6/10] Generando configuración segura del DNS SLAVE..."
 cat > "$LAB_DIR/slave/named.conf" <<EOF
 options {
     directory "/var/cache/bind";
@@ -314,8 +312,9 @@ zone "micorreo.com" {
 EOF
 
 
-echo "[7/9] Levantando contenedores DNS..."
+echo "[7/10] Levantando contenedores DNS..."
 docker run -d --name dns-master \
+  --cap-add NET_ADMIN \
   --network "$PRIVATE_NET_NAME" --ip "$DNS_MASTER_PRIVATE_IP" \
   -v "$LAB_DIR/master/named.conf:/etc/bind/named.conf:ro" \
   -v "$LAB_DIR/master/db.eltiempo.com:/etc/bind/db.eltiempo.com:ro" \
@@ -324,6 +323,7 @@ docker run -d --name dns-master \
   "$IMAGE_NAME" >/dev/null
 
 docker run -d --name dns-slave \
+  --cap-add NET_ADMIN \
   --network "$PUBLIC_NET_NAME" --ip "$DNS_SLAVE_PUBLIC_IP" \
   -v "$LAB_DIR/slave/named.conf:/etc/bind/named.conf:ro" \
   "$IMAGE_NAME" >/dev/null
@@ -332,7 +332,13 @@ docker network connect --ip "$DNS_SLAVE_PRIVATE_IP" "$PRIVATE_NET_NAME" dns-slav
 
 sleep 5
 
-echo "[8/9] Validando configuración dentro de los contenedores..."
+echo "[8/10] Configurando gateways DNS por el firewall..."
+docker exec dns-master bash -c "ip route del default || true"
+docker exec dns-master bash -c "ip route add default via ${DNS_MASTER_GATEWAY} dev eth0 || true"
+docker exec dns-slave bash -c "ip route del default || true"
+docker exec dns-slave bash -c "ip route add default via ${DNS_SLAVE_GATEWAY} dev eth0 || true"
+
+echo "[9/10] Validando configuración dentro de los contenedores..."
 docker exec dns-master named-checkconf /etc/bind/named.conf
 
 docker exec dns-master named-checkzone \

@@ -29,12 +29,43 @@ EOF
 
 # --- 3. RUTAS DE RED (Tu config original) ---
 PROXY_GW="220.200.20.10"
+DOCKER_HOST_GW="220.200.20.254"
+DOCKER_HOST_NET="192.168.65.0/24"
+LAB_CA="/usr/local/share/ca-certificates/lab-ca.crt"
+
+install_lab_ca() {
+    if [ ! -f "$LAB_CA" ]; then
+        echo "CA del laboratorio no montada en $LAB_CA"
+        return
+    fi
+
+    update-ca-certificates >/dev/null 2>&1 || true
+
+    for firefox_dir in /usr/lib/firefox-esr /usr/lib/firefox; do
+        mkdir -p "$firefox_dir/distribution" 2>/dev/null || true
+        cat > "$firefox_dir/distribution/policies.json" <<'EOF'
+{
+  "policies": {
+    "Certificates": {
+      "ImportEnterpriseRoots": true,
+      "Install": [
+        "/usr/local/share/ca-certificates/lab-ca.crt"
+      ]
+    }
+  }
+}
+EOF
+    done
+}
+
 LAN_IF="$(ip -o -4 addr show | awk '/220\.200\.20\./ {print $2; exit}')"
 ip route del default 2>/dev/null || true
 if [ -n "$LAN_IF" ]; then
     ip route add default via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
+    ip route add "$DOCKER_HOST_NET" via "$DOCKER_HOST_GW" dev "$LAN_IF" 2>/dev/null || true
 fi
 echo "nameserver 172.16.50.20" > /etc/resolv.conf
+install_lab_ca
 
 # --- 4. PREPARAR ENTORNO USUARIO LIMITADO ---
 USER_HOME="/home/redes20261"

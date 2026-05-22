@@ -1,0 +1,9 @@
+FROM nextcloud:28-apache
+
+# The stock image does not ship the PHP LDAP extension required by user_ldap.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libldap2-dev; \
+    docker-php-ext-configure ldap --with-libdir="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"; \
+    docker-php-ext-install ldap; \
+    rm -rf /var/lib/apt/lists/*

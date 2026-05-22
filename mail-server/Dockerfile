@@ -6,12 +6,16 @@ RUN apt-get update && apt-get install -y \
     postfix \
     dovecot-core \
     dovecot-imapd \
+    ldap-utils \
+    libnss-ldapd \
+    libpam-ldapd \
     mailutils \
     net-tools \
     iputils-ping \
     telnet \
     procps \
     rsyslog \
+    nslcd \
     iproute2 \
     openssl \
     && apt-get clean

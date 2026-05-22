@@ -189,6 +189,14 @@ cd ..
 | **PC1 (Kali)** | VNC | `localhost:5901` (cliente VNC) |
 | **PC2 (Ubuntu)** | noVNC (navegador) | `http://localhost:6081/vnc.html` |
 
+### Correo con LDAP
+
+El `mail-server` resuelve usuarios POSIX de OpenLDAP y Dovecot valida IMAP con la misma contraseña LDAP. Los buzones se crean en `/home/<uid>/Maildir` para las cuentas del LDIF, por ejemplo `jperez@empresa.local` y `mlopez@empresa.local`.
+
+El `mail-relay` valida SMTP submission `587` contra LDAP. El usuario SMTP es el `uid` LDAP y el remitente permitido sigue el formato `<uid>@empresa.local`.
+
+Thunderbird ya no queda amarrado a un usuario por PC. Al abrirlo desde una sesión LDAP con `uidNumber >= 2000`, el lanzador genera IMAP y SMTP para el usuario que ejecuta la aplicación; Thunderbird pedirá la contraseña LDAP al conectarse. PC1 y PC2 muestran una pantalla de login LDAP antes de iniciar el escritorio.
+
 ## 🔄 Arquitectura de Routing en PCs
 
 Cada PC tiene **dos interfaces de red**:

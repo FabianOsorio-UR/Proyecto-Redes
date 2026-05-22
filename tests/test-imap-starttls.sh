@@ -82,17 +82,17 @@ else
 fi
 
 run_imap_test \
-"[4/5] PC1 usuario1 lee INBOX con IMAP STARTTLS" \
+"[4/5] PC1 jperez lee INBOX con IMAP STARTTLS" \
 "PC1" \
-"usuario1" \
-"user1mail2026" \
+"jperez" \
+"lunaakagami@" \
 "$LOG_DIR/test-imap-user1.log"
 
 run_imap_test \
-"[5/5] PC2 usuario2 lee INBOX con IMAP STARTTLS" \
+"[5/5] PC2 mlopez lee INBOX con IMAP STARTTLS" \
 "PC2" \
-"usuario2" \
-"user2mail2026" \
+"mlopez" \
+"bait1234*" \
 "$LOG_DIR/test-imap-user2.log"
 
 echo ""
@@ -103,8 +103,8 @@ echo "=================================================="
 if [ "$ERRORS" -eq 0 ]; then
   echo "[OK] Todas las pruebas IMAP pasaron correctamente"
   echo "[OK] IMAP 143 acepta STARTTLS"
-  echo "[OK] usuario1 puede leer su buzon"
-  echo "[OK] usuario2 puede leer su buzon"
+  echo "[OK] jperez puede leer su buzon LDAP"
+  echo "[OK] mlopez puede leer su buzon LDAP"
   exit 0
 else
   echo "[ERROR] Fallaron $ERRORS prueba(s) IMAP"

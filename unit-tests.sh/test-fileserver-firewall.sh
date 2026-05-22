@@ -139,8 +139,8 @@ section "6. Verificación de reglas nftables para el File Server"
 # -------------------------------------------------------------------
 
 exec_ok fw-ubuntu \
-    "nftables tiene regla para FILE_SRV ($FILE_SRV)" \
-    "nft list ruleset | grep -q '$FILE_SRV'"
+    "nftables permite solo el Proxy hacia FILE_SRV ($FILE_SRV)" \
+    "nft list ruleset | grep -q 'ip saddr 220.200.20.10 ip daddr $FILE_SRV'"
 
 # -------------------------------------------------------------------
 section "7. Nextcloud_proxy sirve HTTPS en $FILE_SRV:443"

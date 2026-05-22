@@ -22,7 +22,7 @@ services:
       MYSQL_CHARACTER_SET: utf8mb4
       MYSQL_COLLATION:     utf8mb4_general_ci
     volumes:
-      - /srv/nextcloud/db:/var/lib/mysql
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/db:/var/lib/mysql
     networks:
       - nextcloud_internal
     security_opt:
@@ -36,7 +36,10 @@ services:
 
   # -- 2. NEXTCLOUD (aplicacion principal) ------------------
   nextcloud:
-    image: nextcloud:28-apache
+    build:
+      context: .
+      dockerfile: Dockerfile.nextcloud
+    image: redes-nextcloud-ldap:28-apache
     container_name: nextcloud_app
     restart: unless-stopped
     depends_on:
@@ -58,15 +61,16 @@ services:
       OVERWRITE_CLI_URL:         ${NEXTCLOUD_URL}
     volumes:
       # PERSISTENCIA CRITICA: configuracion (config.php y demas)
-      - /srv/nextcloud/config:/var/www/html/config
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/config:/var/www/html/config
       # PERSISTENCIA CRITICA: archivos de usuarios
-      - /srv/nextcloud/data:/var/www/html/data
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/data:/var/www/html/data
       # Apps instaladas en Nextcloud
       - nextcloud_apps:/var/www/html/custom_apps
       # Archivos core HTML/PHP de Nextcloud
       - nextcloud_html:/var/www/html
     networks:
       - nextcloud_internal
+      - firewall_dmz_priv_net
     security_opt:
       - no-new-privileges:true
     healthcheck:
@@ -84,9 +88,9 @@ services:
     depends_on:
       - nextcloud
     volumes:
-      - /srv/nextcloud/nginx/nextcloud.conf:/etc/nginx/conf.d/nextcloud.conf:ro
-      - /srv/nextcloud/certs:/etc/nginx/certs:ro
-      - /srv/nextcloud/logs:/var/log/nginx
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/nginx/nextcloud.conf:/etc/nginx/conf.d/nextcloud.conf:ro
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/certs:/etc/nginx/certs:ro
+      - ${NEXTCLOUD_STATE_ROOT:-/srv/nextcloud}/logs:/var/log/nginx
     networks:
       nextcloud_internal:
       firewall_dmz_priv_net:
@@ -105,7 +109,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.20.0.0/24
+        - subnet: 172.28.0.0/24
   firewall_dmz_priv_net:
     external: true
     name: firewall_dmz_priv_net

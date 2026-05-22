@@ -92,6 +92,7 @@ chown -R 33:33 /srv/nextcloud/config
 log "Copiando proyecto a /opt/nextcloud..."
 mkdir -p /opt/nextcloud
 cp "$SCRIPT_DIR/docker-compose.yml" /opt/nextcloud/
+cp "$SCRIPT_DIR/Dockerfile.nextcloud" /opt/nextcloud/
 [ -f "$SCRIPT_DIR/.env" ] && cp "$SCRIPT_DIR/.env" /opt/nextcloud/
 
 # Cargar variables para uso en el resto del script
@@ -239,10 +240,10 @@ fi
 # -- 10. Levantar contenedores --------------------------------
 log "Descargando imagenes actualizadas..."
 cd /opt/nextcloud
-docker compose pull
+docker compose pull db nginx
 
 log "Levantando contenedores..."
-docker compose up -d
+docker compose up --build -d
 log "Contenedores iniciados correctamente"
 
 # -- 11. Crear usuario Nextcloud y carpeta (idempotente) ------
@@ -257,6 +258,9 @@ until docker compose exec -T nextcloud curl -sf http://localhost/status.php 2>/d
 done
 
 if docker compose exec -T nextcloud curl -sf http://localhost/status.php 2>/dev/null | grep -q '"installed":true'; then
+    bash "$SCRIPT_DIR/configure-ldap.sh" /opt/nextcloud
+    bash "$SCRIPT_DIR/setup-folders.sh" /opt/nextcloud
+
     if docker compose exec -T -u www-data nextcloud php occ user:list 2>/dev/null | grep -q "${NC_USER}"; then
         log "Usuario '${NC_USER}' ya existe, omitiendo creacion"
     else

@@ -55,6 +55,10 @@ install_lab_ca() {
       "Install": [
         "/usr/local/share/ca-certificates/lab-ca.crt"
       ]
+    },
+    "DNSOverHTTPS": {
+      "Enabled": false,
+      "Locked": true
     }
   }
 }

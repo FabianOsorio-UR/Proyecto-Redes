@@ -181,6 +181,7 @@ exec_ok web-proxy "Proxy tiene IP LAN $PROXY" "ip -o -4 addr show | grep -q 'ine
 exec_ok web-proxy "Proxy default route vía Firewall $FW_LAN" "ip route | grep -q '^default via $FW_LAN '"
 exec_ok web-proxy "Proxy tiene ip_forward activo" "[ \"\$(cat /proc/sys/net/ipv4/ip_forward)\" = '1' ]"
 exec_ok web-proxy "Proxy aplica SNAT como $PROXY para tráfico no-LAN" "iptables -t nat -S POSTROUTING | grep -q -- '--to-source $PROXY'"
+exec_ok web-proxy "Proxy pasa HTTPS de misarchivos.com al File Server" "iptables -t nat -S PREROUTING | grep -q -- '--dport 443 .*DNAT.*$FILE_SRV:443'"
 exec_ok web-proxy "Proxy enruta Web DMZ vía Firewall" "ip route get $WEB_SRV | grep -q 'via $FW_LAN'"
 
 section "Firewall y reglas"
@@ -188,6 +189,7 @@ exec_ok fw-ubuntu "Firewall tiene IP LAN $FW_LAN" "ip -o -4 addr show | grep -q 
 exec_ok fw-ubuntu "Firewall tiene IP DMZ pública $FW_DMZ_PUB" "ip -o -4 addr show | grep -q 'inet $FW_DMZ_PUB/'"
 exec_ok fw-ubuntu "nftables.conf carga sin errores" "nft -c -f /etc/nftables.conf"
 exec_ok fw-ubuntu "Firewall permite LAN->DMZ desde PROXY en reglas activas" "nft list ruleset | grep -q \"ip saddr $PROXY ip daddr $WEB_SRV\""
+exec_ok fw-ubuntu "Firewall permite Proxy->File Server en reglas activas" "nft list ruleset | grep -q \"ip saddr $PROXY ip daddr $FILE_SRV\""
 exec_ok fw-ubuntu "Firewall hace SNAT proxy->web DMZ hacia $FW_DMZ_PUB" "nft list table ip nat | grep -q \"snat to $FW_DMZ_PUB\""
 
 section "Servidor Web en DMZ"
@@ -211,9 +213,11 @@ exec_ok dns-master "Zona micorreo.com en master resuelve MX/host -> $MAIL_RELAY"
 exec_ok dns-master "Zona misarchivos.com en master resuelve -> $FILE_SRV" "dig +short @$DNS_INT misarchivos.com | grep -qx '$FILE_SRV'"
 exec_ok dns-slave "Zona eltiempo.com en slave resuelve www -> $WEB_SRV" "dig +short @$DNS_EXT www.eltiempo.com | grep -qx '$WEB_SRV'"
 exec_ok dns-slave "Zona micorreo.com en slave resuelve -> $MAIL_RELAY" "dig +short @$DNS_EXT micorreo.com | grep -qx '$MAIL_RELAY'"
+exec_ok dns-slave "Zona misarchivos.com en slave resuelve al Proxy -> $PROXY" "dig +short @$DNS_EXT misarchivos.com | grep -qx '$PROXY'"
 exec_dns_a_ok PC1 "PC1 resuelve www.eltiempo.com usando DNS externo $DNS_EXT" "$DNS_EXT" "www.eltiempo.com" "$WEB_SRV"
 exec_dns_a_ok PC2 "PC2 resuelve www.eltiempo.com usando DNS externo $DNS_EXT" "$DNS_EXT" "www.eltiempo.com" "$WEB_SRV"
-exec_dns_a_ok PC2 "PC2 resuelve misarchivos.com usando DNS interno $DNS_INT" "$DNS_INT" "misarchivos.com" "$FILE_SRV"
+exec_dns_a_ok PC1 "PC1 resuelve misarchivos.com al Proxy usando DNS externo $DNS_EXT" "$DNS_EXT" "misarchivos.com" "$PROXY"
+exec_dns_a_ok PC2 "PC2 resuelve misarchivos.com al Proxy usando DNS externo $DNS_EXT" "$DNS_EXT" "misarchivos.com" "$PROXY"
 
 rm -f /tmp/test-connectivity.out
 

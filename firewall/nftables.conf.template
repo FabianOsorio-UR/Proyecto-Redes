@@ -146,6 +146,9 @@ ip saddr $LAN_NET ip daddr $MAIL_SRV tcp dport 143 accept
                 # Acceso al DNS interno desde la LAN
                 iif $LAN_IF oif $DMZ_PRIV_IF ip daddr $DNS_INT udp dport 53 accept
 
+                # PCs consultan identidades Linux en LDAP interno
+                iif $LAN_IF oif $DMZ_PRIV_IF ip daddr $LDAP_SRV tcp dport 389 accept
+
                 # --- WAN to DMZ_Public ---
                 iif $WAN_IF oif $DMZ_PUB_IF ip daddr $WEB_SRV tcp dport {80, 443} accept
                 iif $WAN_IF oif $DMZ_PUB_IF ip daddr $DNS_EXT udp dport 53 accept

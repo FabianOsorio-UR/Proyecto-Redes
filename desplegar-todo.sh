@@ -8,7 +8,7 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOTAL_STEPS=6
+TOTAL_STEPS=7
 
 die() {
     echo -e "${RED}ERROR: $*${NC}" >&2
@@ -68,13 +68,16 @@ run_script_step 2 "Levantando Web Server HTTPS y certificados del laboratorio...
 # DNS needs both firewall DMZ networks before creating dns-master and dns-slave.
 run_script_step 3 "Levantando DNS interno y DNS externo..." "$ROOT_DIR/DNS" "dns.sh"
 
+# LDAP joins the private DMZ and resolves ldap.misarchivos.com through internal DNS.
+run_script_step 4 "Levantando LDAP y phpLDAPadmin..." "$ROOT_DIR/LDAP" "setup_ldap_pruebafw.sh"
+
 # Mail uses the DMZ networks created by the firewall. Start the mailbox before the relay.
-run_compose_step 4 "Levantando Mail Server..." "$ROOT_DIR/mail-server"
-run_compose_step 5 "Levantando Mail Relay..." "$ROOT_DIR/mail-relay"
+run_compose_step 5 "Levantando Mail Server..." "$ROOT_DIR/mail-server"
+run_compose_step 6 "Levantando Mail Relay..." "$ROOT_DIR/mail-relay"
 
 # PCs come last: they use DNS .20, route through the LAN proxy/firewall path,
 # mount the web CA when present, and preconfigure Thunderbird for mail.
-run_script_step 6 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
+run_script_step 7 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
 
 echo -e "${BLUE}==========================================================${NC}"
 echo -e "${GREEN}    INFRAESTRUCTURA COMPLETA DESPLEGADA Y OPERATIVA       ${NC}"
@@ -83,6 +86,7 @@ echo -e "${YELLOW}Servicios desplegados:${NC}"
 echo -e "  - Firewall y Web Proxy"
 echo -e "  - Web Server HTTPS"
 echo -e "  - DNS master interno y DNS slave externo"
+echo -e "  - LDAP y phpLDAPadmin"
 echo -e "  - Mail Server y Mail Relay"
 echo -e "  - PC1 y PC2"
 echo -e "${YELLOW}Validación de red:${NC}"

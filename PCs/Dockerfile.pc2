@@ -48,6 +48,11 @@ RUN apt-get update && apt-get install -y \
     thunderbird \
     swaks \
     firefox-esr \
+    ldap-utils \
+    libnss-ldapd \
+    libpam-ldapd \
+    nslcd \
+    sudo \
     && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética
 RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;32m\])-[\[\e[0m\]\w\[\e[0;32m\]]\n\[\e[0;32m\]└─\[\e[1;34m\]# \[\e[0m\]"' >> ~/.bashrc

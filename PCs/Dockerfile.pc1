@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     nginx apache2-utils \
     curl nano net-tools iputils-ping iproute2 iptables \
     ca-certificates libnss3-tools \
+    slim \
     firefox-esr metasploit-framework wireshark nmap john netcat-traditional \
     && apt-get clean
 
@@ -48,6 +49,11 @@ RUN apt-get update && apt-get install -y \
     thunderbird \
     swaks \
     firefox-esr \
+    ldap-utils \
+    libnss-ldapd \
+    libpam-ldapd \
+    nslcd \
+    sudo \
     && rm -rf /var/lib/apt/lists/*
 # 6. Configuración estética (Prompt especial para el usuario limitado)
 RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;32m\]$ \[\e[0m\]"' >> /home/redes20261/.bashrc

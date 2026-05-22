@@ -64,21 +64,21 @@ objectClass: inetOrgPerson
 cn: Juan Perez
 sn: Perez
 uid: jperez
-userPassword: password123
+userPassword: lunaakagami@
 
 dn: cn=Maria Lopez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
 cn: Maria Lopez
 sn: Lopez
 uid: mlopez
-userPassword: password123
+userPassword: bait1234*
 
 dn: cn=Carlos Gomez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
 cn: Carlos Gomez
 sn: Gomez
 uid: cgomez
-userPassword: password123
+userPassword: cgomez@2005
 
 # --- USUARIOS PARA RRHH (3) ---
 dn: cn=Ana Martinez,ou=People,dc=ejemplo,dc=com
@@ -86,21 +86,21 @@ objectClass: inetOrgPerson
 cn: Ana Martinez
 sn: Martinez
 uid: amartinez
-userPassword: password123
+userPassword: gusano1234#
 
 dn: cn=Luis Rodriguez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
 cn: Luis Rodriguez
 sn: Rodriguez
 uid: lrodriguez
-userPassword: password123
+userPassword: profeloquieromucho*
 
 dn: cn=Elena Sanchez,ou=People,dc=ejemplo,dc=com
 objectClass: inetOrgPerson
 cn: Elena Sanchez
 sn: Sanchez
 uid: esanchez
-userPassword: password123
+userPassword: drackomvp*
 
 # --- USUARIO PARA TECNOLOGIA (1) ---
 dn: cn=Pedro Ramirez,ou=People,dc=ejemplo,dc=com
@@ -108,7 +108,7 @@ objectClass: inetOrgPerson
 cn: Pedro Ramirez
 sn: Ramirez
 uid: pramirez
-userPassword: password123
+userPassword: juapainfiel*
 
 # --- GRUPO: CONTABILIDAD (3 miembros) ---
 dn: cn=contabilidad,ou=Groups,dc=ejemplo,dc=com

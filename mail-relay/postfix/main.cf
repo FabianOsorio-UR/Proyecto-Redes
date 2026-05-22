@@ -1,0 +1,26 @@
+myhostname = relay.empresa.local
+mydomain = empresa.local
+myorigin = $mydomain
+
+inet_interfaces = all
+inet_protocols = ipv4
+
+mydestination =
+relay_domains = empresa.local
+
+transport_maps = hash:/etc/postfix/transport
+
+mynetworks = 127.0.0.0/8 10.38.32.0/24 172.16.50.0/24 192.168.100.0/24 220.200.20.0/24
+
+smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination
+
+maillog_file = /var/log/mail.log
+
+# SMTP autenticado para submission
+smtpd_sasl_type = cyrus
+smtpd_sasl_path = smtpd
+smtpd_sasl_security_options = noanonymous
+broken_sasl_auth_clients = yes
+
+# Evitar spoofing de remitente autenticado
+smtpd_sender_login_maps = hash:/etc/postfix/sender_login_maps

@@ -1,0 +1,23 @@
+services:
+  mail-server:
+    build: .
+    container_name: mail-server
+    hostname: mail-server
+    domainname: empresa.local
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      - mail_data:/home
+      - mail_server_dovecot_certs:/etc/dovecot/certs
+    networks:
+      DMZ_Priv:
+        ipv4_address: 192.168.100.40
+
+volumes:
+  mail_data:
+  mail_server_dovecot_certs:
+
+networks:
+  DMZ_Priv:
+    external: true
+    name: firewall_dmz_priv_net

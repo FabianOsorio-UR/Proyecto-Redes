@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CyberSec Portal - Proyecto Final</title>
+<style>
+:root{--bg1:#020617;--bg2:#0f172a;--card:#111827;--text:#e5e7eb;--muted:#94a3b8;--accent:#22c55e;--danger:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial;background:black;color:var(--text);overflow-x:hidden}
+
+/* MATRIX BACKGROUND */
+canvas#matrix{position:fixed;top:0;left:0;width:100%;height:100%;z-index:-1}
+
+header{text-align:center;padding:40px}
+h1{margin:0;font-size:2.5rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;padding:20px;max-width:1100px;margin:auto}
+.card{background:rgba(17,24,39,0.8);padding:20px;border-radius:16px;transition:.3s;border:1px solid #1e293b}
+.card:hover{transform:translateY(-6px)}
+
+.news{max-width:1100px;margin:auto;padding:20px}
+.news-item{background:#020617;padding:15px;border-radius:12px;margin-bottom:10px;border:1px solid #1e293b}
+.news-item a{color:#22c55e;text-decoration:none}
+
+.game{max-width:500px;margin:40px auto;text-align:center}
+canvas{background:#000;border-radius:10px}
+button{margin-top:10px;padding:10px 14px;border:none;border-radius:8px;background:var(--accent);cursor:pointer}
+
+.score{margin-top:10px;color:var(--muted)}
+footer{text-align:center;padding:20px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<canvas id="matrix"></canvas>
+
+<header>
+<h1>🌐 CyberSec Portal</h1>
+<p>Noticias + Juego + Dashboard básico</p>
+</header>
+
+<section class="grid">
+<div class="card">
+<h3>🔐 Firewall</h3>
+<p>Control de tráfico y defensa perimetral.</p>
+</div>
+<div class="card">
+<h3>⚠️ Amenazas</h3>
+<p>Phishing, ransomware, DDoS.</p>
+</div>
+<div class="card">
+<h3>🧠 Buenas prácticas</h3>
+<p>Actualización, MFA, segmentación.</p>
+</div>
+</section>
+
+<section class="news">
+<h2>📰 Noticias en vivo</h2>
+<div id="newsList">Cargando noticias...</div>
+</section>
+
+<section class="game">
+<h2>🎮 Juego: Defensa de Red</h2>
+<canvas id="gameCanvas" width="400" height="300"></canvas><br>
+<button onclick="startGame()">Iniciar</button>
+<div class="score">Puntuación: <span id="score">0</span> | Mejor: <span id="best">0</span></div>
+</section>
+
+<footer>Proyecto Final CyberSec 🚀</footer>
+
+<script>
+// MATRIX BACKGROUND
+const m=document.getElementById('matrix');
+const ctxm=m.getContext('2d');
+m.width=window.innerWidth;
+m.height=window.innerHeight;
+const letters="01#@$%&";
+const drops=Array(Math.floor(m.width/10)).fill(1);
+
+function drawMatrix(){
+ ctxm.fillStyle="rgba(0,0,0,0.05)";
+ ctxm.fillRect(0,0,m.width,m.height);
+ ctxm.fillStyle="#22c55e";
+ ctxm.font="10px monospace";
+ drops.forEach((y,i)=>{
+  const text=letters[Math.floor(Math.random()*letters.length)];
+  ctxm.fillText(text,i*10,y*10);
+  drops[i]=y*10>m.height||Math.random()>0.95?0:y+1;
+ });
+}
+setInterval(drawMatrix,50);
+
+// ===== NEWS API =====
+async function loadNews(){
+  try{
+    const res = await fetch('https://api.spaceflightnewsapi.net/v4/articles/?limit=5');
+    const data = await res.json();
+    const list = document.getElementById('newsList');
+    list.innerHTML='';
+    data.results.forEach(n=>{
+      const div=document.createElement('div');
+      div.className='news-item';
+      div.innerHTML=`<a href="${n.url}" target="_blank">${n.title}</a>`;
+      list.appendChild(div);
+    });
+  }catch(e){
+    document.getElementById('newsList').innerText='No se pudieron cargar noticias.';
+  }
+}
+loadNews();
+
+// ===== GAME =====
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let player={x:180,y:260,w:40,h:10};
+let enemies=[];
+let running=false;
+let score=0;
+let best=localStorage.getItem('bestScore')||0;
+document.getElementById('best').innerText=best;
+
+let keys={};
+document.addEventListener('keydown',e=>keys[e.key]=true);
+document.addEventListener('keyup',e=>keys[e.key]=false);
+
+function spawnEnemy(){
+  enemies.push({x:Math.random()*360,y:0,w:20,h:20});
+}
+
+function update(){
+  ctx.clearRect(0,0,400,300);
+
+  if(keys['ArrowLeft']) player.x-=5;
+  if(keys['ArrowRight']) player.x+=5;
+
+  ctx.fillStyle='lime';
+  ctx.fillRect(player.x,player.y,player.w,player.h);
+
+  ctx.fillStyle='red';
+  enemies.forEach((e)=>{
+    e.y+=3;
+    ctx.fillRect(e.x,e.y,e.w,e.h);
+
+    if(e.y>280 && e.x<player.x+40 && e.x+20>player.x){
+      endGame();
+    }
+  });
+
+  score++;
+  document.getElementById('score').innerText=score;
+
+  if(running) requestAnimationFrame(update);
+}
+
+function startGame(){
+  running=true;
+  enemies=[];
+  score=0;
+  setInterval(spawnEnemy,800);
+  update();
+}
+
+function endGame(){
+  running=false;
+  if(score>best){
+    localStorage.setItem('bestScore',score);
+  }
+  alert('💥 Has sido atacado! Puntuación: '+score);
+  location.reload();
+}
+</script>
+
+</body>
+</html>

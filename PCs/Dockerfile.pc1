@@ -1,0 +1,64 @@
+# 1. Base oficial de Kali Linux
+FROM kalilinux/kali-rolling
+
+# 2. Evitar bloqueos de interfaz durante la instalación
+ENV DEBIAN_FRONTEND=noninteractive
+
+# 3. Configuración para Wireshark y dependencias de seguridad
+RUN echo "wireshark-common wireshark/install-setuid boolean true" | debconf-set-selections
+RUN apt-get update && apt-get install -y \
+    xfce4 xfce4-goodies dbus-x11 \
+    tightvncserver x11vnc xvfb \
+    novnc websockify python3 \
+    nginx apache2-utils \
+    curl nano net-tools iputils-ping iproute2 iptables \
+    ca-certificates libnss3-tools \
+    firefox-esr metasploit-framework wireshark nmap john netcat-traditional \
+    && apt-get clean
+
+# 4. Crear usuario limitado sin privilegios de sudo
+RUN useradd -m -s /bin/bash redes20261
+
+# 5. Configuración estética (Prompt para el usuario limitado)
+RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;32m\]$ \[\e[0m\]"' >> /home/redes20261/.bashrc
+# 5. Instalación del Arsenal de Ciberseguridad (Tus 5 herramientas)
+RUN apt-get update && apt-get install -y \
+    firefox-esr \
+    wireshark \
+    nmap \
+    john \
+    netcat-traditional \
+    && apt-get clean
+
+# herramientas correo
+
+RUN apt-get update && apt-get install -y \
+    nano \
+    net-tools \
+    iputils-ping \
+    iproute2 \
+    iptables \
+    telnet \
+    netcat-openbsd \
+    curl \
+    wget \
+    dnsutils \
+    mutt \
+    mailutils \
+    thunderbird \
+    swaks \
+    firefox-esr \
+    && rm -rf /var/lib/apt/lists/*
+# 6. Configuración estética (Prompt especial para el usuario limitado)
+RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;32m\]$ \[\e[0m\]"' >> /home/redes20261/.bashrc
+# 6.1 Prompt de root para diferenciarlo del usuario limitado
+# RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;31m\]root㉿PC1-kali\[\e[0;36m\])-[\[\e[0m\]\w\[\e[0;36m\]]\n\[\e[0;36m\]└─\[\e[1;31m\]# \[\e[0m\]"' >> ~/.bashrc
+
+# 6. Copiar script de arranque
+COPY entrypoint_pc1.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# 7. Puertos (VNC interno y noVNC protegido por Nginx)
+EXPOSE 5900 6080
+
+CMD ["/entrypoint.sh"]

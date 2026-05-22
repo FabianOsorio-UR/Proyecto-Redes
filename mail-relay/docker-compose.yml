@@ -1,0 +1,20 @@
+services:
+  mail-relay:
+    build: .
+    container_name: mail-relay
+    hostname: relay
+    domainname: empresa.local
+    volumes:
+      - mail_relay_postfix_certs:/etc/postfix/certs
+    cap_add:
+      - NET_ADMIN
+    networks:
+      DMZ_Pub:
+        ipv4_address: 172.16.50.30
+volumes:
+  mail_relay_postfix_certs:
+networks:
+  DMZ_Pub:
+    external: true
+    name: firewall_dmz_pub_net
+

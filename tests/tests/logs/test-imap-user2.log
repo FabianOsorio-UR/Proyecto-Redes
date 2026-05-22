@@ -1,0 +1,76 @@
+Can't use SSL_get_servername
+depth=0 C = CO, ST = Bogota, L = Bogota, O = Empresa, OU = Redes, CN = mail-server.empresa.local
+verify error:num=18:self-signed certificate
+verify return:1
+depth=0 C = CO, ST = Bogota, L = Bogota, O = Empresa, OU = Redes, CN = mail-server.empresa.local
+verify return:1
+. OK Pre-login capabilities listed, post-login capabilities have more.
+* CAPABILITY IMAP4rev1 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE SORT SORT=DISPLAY THREAD=REFERENCES THREAD=REFS THREAD=ORDEREDSUBJECT MULTIAPPEND URL-PARTIAL CATENATE UNSELECT CHILDREN NAMESPACE UIDPLUS LIST-EXTENDED I18NLEVEL=1 CONDSTORE QRESYNC ESEARCH ESORT SEARCHRES WITHIN CONTEXT=SEARCH LIST-STATUS BINARY MOVE SNIPPET=FUZZY PREVIEW=FUZZY PREVIEW STATUS=SIZE SAVEDATE LITERAL+ NOTIFY
+a OK Logged in
+* FLAGS (\Answered \Flagged \Deleted \Seen \Draft)
+* OK [PERMANENTFLAGS (\Answered \Flagged \Deleted \Seen \Draft \*)] Flags permitted.
+* 56 EXISTS
+* 1 RECENT
+* OK [UNSEEN 9] First unseen.
+* OK [UIDVALIDITY 1778984097] UIDs valid
+* OK [UIDNEXT 57] Predicted next UID
+b OK [READ-WRITE] Select completed (0.052 + 0.000 + 0.052 secs).
+* 1 FETCH (ENVELOPE (NIL "Prueba 1 para usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 2 FETCH (ENVELOPE (NIL "Prueba PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 3 FETCH (ENVELOPE (NIL "Prueba final PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 4 FETCH (ENVELOPE (NIL "Prueba estable PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 5 FETCH (ENVELOPE (NIL "Prueba estable PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 6 FETCH (ENVELOPE (NIL "Prueba debug PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 7 FETCH (ENVELOPE (NIL "Prueba de entrega relay a servidor" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 8 FETCH (ENVELOPE (NIL "Prueba persistente PC1 a usuario2" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 9 FETCH (ENVELOPE (NIL "Prueba SMTP AUTH 587" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 10 FETCH (ENVELOPE (NIL "Prueba buena usuario1" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 11 FETCH (ENVELOPE (NIL "Prueba buena usuario1 587" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 12 FETCH (ENVELOPE (NIL "PRUEBA OK PC1 usuario1 587" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 13 FETCH (ENVELOPE (NIL "PRUEBA OK PC1 usuario1 587" NIL NIL NIL NIL NIL NIL NIL NIL))
+* 14 FETCH (ENVELOPE ("Mon, 18 May 2026 23:54:01 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260518235401.000487@PC1-kali>"))
+* 15 FETCH (ENVELOPE ("Tue, 19 May 2026 00:11:12 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519001112.000485@PC1-kali>"))
+* 16 FETCH (ENVELOPE ("Tue, 19 May 2026 00:22:26 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519002226.000488@PC1-kali>"))
+* 17 FETCH (ENVELOPE ("Tue, 19 May 2026 00:57:08 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519005708.000219@PC1-kali>"))
+* 18 FETCH (ENVELOPE ("Tue, 19 May 2026 01:12:16 +0000" "prueba thunderbird pc1 a pc2" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<495123ec-3273-473d-9380-be60e1654a2f@empresa.local>"))
+* 19 FETCH (ENVELOPE ("Tue, 19 May 2026 01:17:24 +0000" "prueba envio" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<d2276ced-28b0-4712-bbce-e8a6394daf4b@empresa.local>"))
+* 20 FETCH (ENVELOPE ("Tue, 19 May 2026 01:24:50 +0000" "hola" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<62420931-95f4-4446-bdbc-7747cc573a85@empresa.local>"))
+* 21 FETCH (ENVELOPE ("Tue, 19 May 2026 01:25:56 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519012556.001779@PC1-kali>"))
+* 22 FETCH (ENVELOPE ("Tue, 19 May 2026 01:28:54 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519012854.001870@PC1-kali>"))
+* 23 FETCH (ENVELOPE ("Tue, 19 May 2026 01:34:45 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519013445.002032@PC1-kali>"))
+* 24 FETCH (ENVELOPE ("Tue, 19 May 2026 02:04:23 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519020423.001311@PC1-kali>"))
+* 25 FETCH (ENVELOPE ("Tue, 19 May 2026 02:04:52 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519020452.001369@PC1-kali>"))
+* 26 FETCH (ENVELOPE ("Tue, 19 May 2026 17:29:04 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519172904.001852@PC1-kali>"))
+* 27 FETCH (ENVELOPE ("Tue, 19 May 2026 17:41:51 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519174151.002086@PC1-kali>"))
+* 28 FETCH (ENVELOPE ("Tue, 19 May 2026 17:47:45 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260519174745.002170@PC1-kali>"))
+* 29 FETCH (ENVELOPE ("Wed, 20 May 2026 19:15:10 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520191510.000710@PC1-kali>"))
+* 30 FETCH (ENVELOPE ("Wed, 20 May 2026 20:05:56 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520200556.000462@PC1-kali>"))
+* 31 FETCH (ENVELOPE ("Wed, 20 May 2026 20:06:39 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520200639.000485@PC1-kali>"))
+* 32 FETCH (ENVELOPE ("Wed, 20 May 2026 20:15:11 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520201511.000567@PC1-kali>"))
+* 33 FETCH (ENVELOPE ("Wed, 20 May 2026 20:32:49 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520203249.001252@PC1-kali>"))
+* 34 FETCH (ENVELOPE ("Wed, 20 May 2026 20:37:09 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520203709.001097@PC1-kali>"))
+* 35 FETCH (ENVELOPE ("Wed, 20 May 2026 20:37:27 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520203727.001121@PC1-kali>"))
+* 36 FETCH (ENVELOPE ("Wed, 20 May 2026 20:38:23 +0000 (UTC)" "Undelivered Mail Returned to Sender" (("Mail Delivery System" NIL "MAILER-DAEMON" "empresa.local")) (("Mail Delivery System" NIL "MAILER-DAEMON" "empresa.local")) (("Mail Delivery System" NIL "MAILER-DAEMON" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520203823.6D3CF3235EC@relay.empresa.local>"))
+* 37 FETCH (ENVELOPE ("Wed, 20 May 2026 20:40:15 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520204015.001692@PC1-kali>"))
+* 38 FETCH (ENVELOPE ("Wed, 20 May 2026 20:43:15 +0000" "xxx" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<b9ffeb98-2620-4e8b-9da3-62d1084f7b13@empresa.local>"))
+* 39 FETCH (ENVELOPE ("Wed, 20 May 2026 20:45:18 +0000" "x" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<35f40d91-4352-40e6-bbd9-bdf269a848df@empresa.local>"))
+* 40 FETCH (ENVELOPE ("Wed, 20 May 2026 20:47:10 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520204710.001971@PC1-kali>"))
+* 41 FETCH (ENVELOPE ("Wed, 20 May 2026 20:47:38 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520204738.002035@PC1-kali>"))
+* 42 FETCH (ENVELOPE ("Wed, 20 May 2026 20:50:07 +0000" "hola usuario2" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<8dbd3e97-0b3f-4335-94ed-ce6583abb492@empresa.local>"))
+* 43 FETCH (ENVELOPE ("Wed, 20 May 2026 20:52:25 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520205225.002658@PC1-kali>"))
+* 44 FETCH (ENVELOPE ("Wed, 20 May 2026 20:53:01 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520205301.002697@PC1-kali>"))
+* 45 FETCH (ENVELOPE ("Wed, 20 May 2026 20:57:49 +0000" "prueba miguelito" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<32ec8f45-b8cb-4d00-beee-24de8479403d@empresa.local>"))
+* 46 FETCH (ENVELOPE ("Wed, 20 May 2026 20:59:17 +0000" "hola" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<6ef5481c-d4e1-42f1-8029-2fc90a71eeb0@empresa.local>"))
+* 47 FETCH (ENVELOPE ("Wed, 20 May 2026 21:00:08 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520210008.001326@PC1-kali>"))
+* 48 FETCH (ENVELOPE ("Wed, 20 May 2026 21:01:27 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520210127.001788@PC1-kali>"))
+* 49 FETCH (ENVELOPE ("Wed, 20 May 2026 21:02:11 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520210211.001831@PC1-kali>"))
+* 50 FETCH (ENVELOPE ("Wed, 20 May 2026 21:03:35 +0000" "hola leo" (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) (("usuario1" NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<f236d796-e2c4-440e-8a3b-8a0de3e03158@empresa.local>"))
+* 51 FETCH (ENVELOPE ("Wed, 20 May 2026 21:05:16 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520210516.001970@PC1-kali>"))
+* 52 FETCH (ENVELOPE ("Wed, 20 May 2026 21:09:12 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520210912.002035@PC1-kali>"))
+* 53 FETCH (ENVELOPE ("Wed, 20 May 2026 22:02:29 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario2" "eltiempo.com")) NIL NIL NIL "<20260520220229.001291@PC1-kali>"))
+* 54 FETCH (ENVELOPE ("Wed, 20 May 2026 22:19:41 +0000" "prueba eltiempo pc1" ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario2" "eltiempo.com")) NIL NIL NIL "<20260520221941.001524@PC1-kali>"))
+* 55 FETCH (ENVELOPE ("Wed, 20 May 2026 22:19:58 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario1" "eltiempo.com")) ((NIL NIL "usuario2" "eltiempo.com")) NIL NIL NIL "<20260520221958.001536@PC1-kali>"))
+* 56 FETCH (ENVELOPE ("Wed, 20 May 2026 23:01:20 +0000" "Prueba SMTP STARTTLS usuario1" ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario1" "empresa.local")) ((NIL NIL "usuario2" "empresa.local")) NIL NIL NIL "<20260520230120.002201@PC1-kali>"))
+c OK Fetch completed (0.005 + 0.000 + 0.004 secs).
+* BYE Logging out
+d OK Logout completed (0.001 + 0.000 secs).

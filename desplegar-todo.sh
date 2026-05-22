@@ -1,60 +1,90 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -Eeuo pipefail
 
-# Colores para la terminal
 BLUE='\033[0;34m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 RED='\033[0;31m'
 NC='\033[0m'
 
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOTAL_STEPS=6
+
+die() {
+    echo -e "${RED}ERROR: $*${NC}" >&2
+    exit 1
+}
+
+require_command() {
+    command -v "$1" >/dev/null 2>&1 || die "No se encontró el comando '$1'."
+}
+
+require_file() {
+    [ -f "$1" ] || die "No se encontró $1."
+}
+
+run_script_step() {
+    local step="$1"
+    local label="$2"
+    local directory="$3"
+    local script="$4"
+
+    require_file "$directory/$script"
+    echo -e "${YELLOW}[$step/$TOTAL_STEPS] $label${NC}"
+    (
+        cd "$directory"
+        bash "$script"
+    )
+}
+
+run_compose_step() {
+    local step="$1"
+    local label="$2"
+    local directory="$3"
+
+    require_file "$directory/docker-compose.yml"
+    echo -e "${YELLOW}[$step/$TOTAL_STEPS] $label${NC}"
+    (
+        cd "$directory"
+        docker compose up -d --build
+    )
+}
+
+require_command docker
+docker compose version >/dev/null 2>&1 || die "Docker Compose v2 no está disponible como 'docker compose'."
+require_command docker-compose
+
 echo -e "${BLUE}==========================================================${NC}"
 echo -e "${BLUE}       DESPLIEGUE GLOBAL DEL LABORATORIO DE REDES         ${NC}"
 echo -e "${BLUE}==========================================================${NC}"
+echo -e "${BLUE}Orden: redes base -> servicios DMZ -> estaciones LAN.${NC}"
 
-# 0. Asegurar red persistente sin NAT
-if ! docker network inspect lan_net >/dev/null 2>&1; then
-    echo -e "${YELLOW}[0/4] Creando red lan_net sin NAT...${NC}"
-    docker network create --driver bridge --subnet=220.200.20.0/24 --gateway=220.200.20.254 -o com.docker.network.bridge.enable_ip_masquerade=false lan_net
-fi
+# Firewall owns the Docker networks and its compose file also starts web-proxy.
+run_script_step 1 "Levantando Firewall y Web Proxy..." "$ROOT_DIR/firewall" "start-deploy.sh"
 
-# 1. Desplegar Infraestructura Base (Firewall + Proxy)
-echo -e "${YELLOW}[1/4] Levantando Firewall y Reverse-Proxy...${NC}"
-if [ -f "firewall/start-deploy.sh" ]; then
-    cd firewall
-    chmod +x start-deploy.sh
-    ./start-deploy.sh
-    cd ..
-else
-    echo -e "${RED}Error: No se encontró firewall/start-deploy.sh${NC}"
-    exit 1
-fi
+# The web setup needs the public DMZ network and generates the CA mounted by PCs.
+run_script_step 2 "Levantando Web Server HTTPS y certificados del laboratorio..." "$ROOT_DIR/web server" "setup.sh"
 
-# 2. Desplegar Servidor de Archivos (Nextcloud)
-echo -e "${YELLOW}[2/4] Levantando Servidor de Archivos Nextcloud...${NC}"
-if [ -f "Nextcloud-FileServer/setup.sh" ]; then
-    cd Nextcloud-FileServer
-    sudo ./setup.sh
-    cd ..
-else
-    echo -e "${RED}Error: No se encontró Nextcloud-FileServer/setup.sh${NC}"
-    exit 1
-fi
+# DNS needs both firewall DMZ networks before creating dns-master and dns-slave.
+run_script_step 3 "Levantando DNS interno y DNS externo..." "$ROOT_DIR/DNS" "dns.sh"
 
-# 3. Desplegar Estaciones de Trabajo (PC1 + PC2)
-echo -e "${YELLOW}[3/4] Levantando PC1 y PC2...${NC}"
-if [ -f "PCs/desplegar.sh" ]; then
-    cd PCs
-    chmod +x desplegar.sh
-    ./desplegar.sh
-    cd ..
-else
-    echo -e "${RED}Error: No se encontró PCs/desplegar.sh${NC}"
-    exit 1
-fi
+# Mail uses the DMZ networks created by the firewall. Start the mailbox before the relay.
+run_compose_step 4 "Levantando Mail Server..." "$ROOT_DIR/mail-server"
+run_compose_step 5 "Levantando Mail Relay..." "$ROOT_DIR/mail-relay"
+
+# PCs come last: they use DNS .20, route through the LAN proxy/firewall path,
+# mount the web CA when present, and preconfigure Thunderbird for mail.
+run_script_step 6 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
 
 echo -e "${BLUE}==========================================================${NC}"
-echo -e "${GREEN}    ¡INFRAESTRUCTURA COMPLETA DESPLEGADA Y OPERATIVA!     ${NC}"
+echo -e "${GREEN}    INFRAESTRUCTURA COMPLETA DESPLEGADA Y OPERATIVA       ${NC}"
 echo -e "${BLUE}==========================================================${NC}"
-echo -e "${YELLOW}Validación de Red:${NC}"
-echo -e "cd unit-tests.sh && ./test-connectivity.sh"
+echo -e "${YELLOW}Servicios desplegados:${NC}"
+echo -e "  - Firewall y Web Proxy"
+echo -e "  - Web Server HTTPS"
+echo -e "  - DNS master interno y DNS slave externo"
+echo -e "  - Mail Server y Mail Relay"
+echo -e "  - PC1 y PC2"
+echo -e "${YELLOW}Validación de red:${NC}"
+echo -e "  ./unit-tests.sh/test-connectivity.sh"
 echo -e "${BLUE}==========================================================${NC}"

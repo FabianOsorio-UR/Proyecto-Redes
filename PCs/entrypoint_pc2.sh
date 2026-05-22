@@ -1,9 +1,10 @@
 #!/bin/bash
 
 PROXY_GW="220.200.20.10"
+FW_LAN="220.200.20.1"
 DOCKER_HOST_GW="220.200.20.254"
 DOCKER_HOST_NET="192.168.65.0/24"
-LAB_DNS="172.16.50.20"
+LAB_DNS="192.168.100.20"
 LAB_CA="/usr/local/share/ca-certificates/lab-ca.crt"
 
 install_lab_ca() {
@@ -60,7 +61,7 @@ ip route del default 2>/dev/null || true
 if [ -n "$LAN_IF" ]; then
     ip route add default via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
     ip route add 172.16.50.0/24 via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
-    ip route add 192.168.100.0/24 via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
+    ip route add 192.168.100.0/24 via "$FW_LAN" dev "$LAN_IF" 2>/dev/null || true
     ip route add 10.38.32.0/24 via "$PROXY_GW" dev "$LAN_IF" 2>/dev/null || true
     ip route add "$DOCKER_HOST_NET" via "$DOCKER_HOST_GW" dev "$LAN_IF" 2>/dev/null || true
 fi

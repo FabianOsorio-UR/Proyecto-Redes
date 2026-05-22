@@ -56,7 +56,7 @@ docker run -itd \
     --cap-add NET_ADMIN \
     --network "$LAN_NET" \
     --ip 220.200.20.30 \
-    --dns 172.16.50.20 \
+    --dns 192.168.100.20 \
     "${LAB_CA_MOUNT[@]}" \
     -v pc2_thunderbird:/root/.thunderbird \
     -v pc2_thunderbird_cache:/root/.cache/thunderbird \
@@ -83,7 +83,7 @@ docker exec PC2 bash -c "ip route add default via 220.200.20.10 dev eth0 || true
 docker exec PC2 bash -c "ip route add 192.168.65.0/24 via 220.200.20.254 dev eth0 || true"
 docker exec PC2 bash -c "ip route add 10.38.32.0/24 via 220.200.20.10 || true"
 docker exec PC2 bash -c "ip route add 172.16.50.0/24 via 220.200.20.10 || true"
-docker exec PC2 bash -c "ip route add 192.168.100.0/24 via 220.200.20.10 || true"
+docker exec PC2 bash -c "ip route add 192.168.100.0/24 via 220.200.20.1 || true"
 
 echo -e "${GREEN}[✔] Rutas configuradas. Verificando salida por proxy y retorno al host Docker...${NC}"
 

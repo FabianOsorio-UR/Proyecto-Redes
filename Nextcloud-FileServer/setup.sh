@@ -104,7 +104,17 @@ cp "$SCRIPT_DIR/nginx/nextcloud.conf" /srv/nextcloud/nginx/nextcloud.conf
 
 # -- 6. Generar certificado SSL ------------------------------
 log "Generando certificado SSL..."
-if [ ! -f /srv/nextcloud/certs/nextcloud.crt ]; then
+if command -v mkcert &>/dev/null; then
+    # Usar mkcert para firmar con la CA del laboratorio (lab-ca.crt), que Firefox en PC1/PC2 ya confía
+    # shellcheck disable=SC2086
+    mkcert \
+        -cert-file /srv/nextcloud/certs/nextcloud.crt \
+        -key-file  /srv/nextcloud/certs/nextcloud.key \
+        $NEXTCLOUD_TRUSTED_DOMAINS
+    chmod 600 /srv/nextcloud/certs/nextcloud.key
+    log "Certificado SSL generado con mkcert (firmado por lab-ca)"
+else
+    log "mkcert no disponible, generando certificado auto-firmado..."
     CERT_CN=""
     SAN=""
     for domain in $NEXTCLOUD_TRUSTED_DOMAINS; do
@@ -123,9 +133,7 @@ if [ ! -f /srv/nextcloud/certs/nextcloud.crt ]; then
         -addext "subjectAltName=${SAN}" \
         2>/dev/null
     chmod 600 /srv/nextcloud/certs/nextcloud.key
-    log "Certificado SSL generado correctamente"
-else
-    log "Certificado SSL ya existe, omitiendo generacion"
+    log "Certificado SSL auto-firmado generado"
 fi
 
 # -- 7. Configurar Fail2ban ----------------------------------
@@ -237,7 +245,50 @@ log "Levantando contenedores..."
 docker compose up -d
 log "Contenedores iniciados correctamente"
 
-# -- 11. Mensaje final ----------------------------------------
+# -- 11. Crear usuario Nextcloud y carpeta (idempotente) ------
+log "Esperando inicio completo de Nextcloud..."
+WAITED=0
+until docker compose exec -T nextcloud curl -sf http://localhost/status.php 2>/dev/null | grep -q '"installed":true'; do
+    sleep 5; WAITED=$((WAITED + 5))
+    if [ $WAITED -ge 180 ]; then
+        log "ADVERTENCIA: timeout esperando Nextcloud. Crea el usuario manualmente."
+        break
+    fi
+done
+
+if docker compose exec -T nextcloud curl -sf http://localhost/status.php 2>/dev/null | grep -q '"installed":true'; then
+    if docker compose exec -T -u www-data nextcloud php occ user:list 2>/dev/null | grep -q "${NC_USER}"; then
+        log "Usuario '${NC_USER}' ya existe, omitiendo creacion"
+    else
+        log "Creando usuario '${NC_USER}'..."
+        docker compose exec -T -u www-data nextcloud \
+            sh -c "OC_PASS='${NC_USER_PASSWORD}' php occ user:add \
+                --password-from-env \
+                --display-name='${NC_USER_DISPLAY}' \
+                '${NC_USER}'"
+        # Eliminar archivos/carpetas por defecto del skeleton de Nextcloud
+        find "/srv/nextcloud/data/${NC_USER}/files/" -mindepth 1 -maxdepth 1 \
+            ! -name 'MisDocumentos' ! -name '.*' -exec rm -rf {} + 2>/dev/null || true
+
+        mkdir -p "/srv/nextcloud/data/${NC_USER}/files/MisDocumentos"
+
+        # Archivo de bienvenida persistente
+        cat > "/srv/nextcloud/data/${NC_USER}/files/MisDocumentos/bienvenida.txt" << 'TXTEOF'
+Laboratorio de Redes - Servidor de Archivos
+============================================
+Bienvenido al servidor de archivos personal.
+
+Servidor : misarchivos.com
+Usuario  : nomTest_apeTest
+TXTEOF
+
+        chown -R 33:33 "/srv/nextcloud/data/${NC_USER}"
+        docker compose exec -T -u www-data nextcloud php occ files:scan "${NC_USER}"
+        log "Usuario '${NC_USER}' creado con carpeta MisDocumentos y bienvenida.txt"
+    fi
+fi
+
+# -- 12. Mensaje final ----------------------------------------
 echo ""
 echo "============================================="
 echo "  Configuracion completada exitosamente"

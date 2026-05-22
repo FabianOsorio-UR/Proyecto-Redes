@@ -10,31 +10,40 @@ chmod 666 /var/log/mail.log
 echo "empresa.local smtp:[192.168.100.40]:25" > /etc/postfix/transport
 postmap /etc/postfix/transport
 
-# Configuracion SASL para SMTP autenticado
+# Configuracion SASL para SMTP autenticado contra LDAP
 mkdir -p /etc/sasl2
 
-cat > /etc/sasl2/smtpd.conf <<EOF
-pwcheck_method: auxprop
-auxprop_plugin: sasldb
+cat > /etc/sasl2/smtpd.conf <<'EOF'
+pwcheck_method: saslauthd
 mech_list: PLAIN LOGIN
-sasldb_path: /etc/sasldb2
 EOF
 
-rm -f /etc/sasldb2
+# Debian Postfix can force this path instead of the Cyrus default search path.
+mkdir -p /etc/postfix/sasl
+cp /etc/sasl2/smtpd.conf /etc/postfix/sasl/smtpd.conf
 
-echo "user1mail2026" | saslpasswd2 -p -c -u empresa.local usuario1
-echo "user2mail2026" | saslpasswd2 -p -c -u empresa.local usuario2
-
-chown root:postfix /etc/sasldb2
-chmod 640 /etc/sasldb2
-
-# Mapa usuario autenticado -> remitente permitido
-cat > /etc/postfix/sender_login_maps <<EOF
-usuario1@empresa.local usuario1@empresa.local
-usuario2@empresa.local usuario2@empresa.local
+cat > /etc/saslauthd.conf <<'EOF'
+ldap_servers: ldap://192.168.100.10/
+ldap_bind_dn: cn=admin,dc=ejemplo,dc=com
+ldap_password: admin1234
+ldap_search_base: ou=People,dc=ejemplo,dc=com
+ldap_filter: (uid=%U)
+ldap_scope: sub
+ldap_auth_method: bind
 EOF
+chmod 600 /etc/saslauthd.conf
 
-postmap /etc/postfix/sender_login_maps
+adduser postfix sasl >/dev/null 2>&1 || true
+mkdir -p /var/run/saslauthd
+chown root:sasl /var/run/saslauthd
+chmod 750 /var/run/saslauthd
+pkill saslauthd 2>/dev/null || true
+saslauthd -a ldap -O /etc/saslauthd.conf -m /var/run/saslauthd -n 1
+
+# Mapa dinamico uid@empresa.local -> login LDAP uid o uid@empresa.local.
+cat > /etc/postfix/sender_login_maps.regexp <<'EOF'
+/^([^@]+)@empresa\.local$/ $1 $1@empresa.local
+EOF
 
 # Certificado autofirmado para STARTTLS SMTP
 mkdir -p /etc/postfix/certs
@@ -59,7 +68,7 @@ postconf -e "smtpd_tls_loglevel = 1"
 
 # Dominio SASL y control de remitentes
 postconf -e "smtpd_sasl_local_domain = empresa.local"
-postconf -e "smtpd_sender_login_maps = hash:/etc/postfix/sender_login_maps"
+postconf -e "smtpd_sender_login_maps = regexp:/etc/postfix/sender_login_maps.regexp"
 postconf -e "smtpd_delay_reject = no"
 
 # Bloqueo de spoofing del dominio interno desde SMTP 25 sin autenticacion
@@ -97,7 +106,7 @@ postconf -P "submission/inet/smtpd_sasl_type=cyrus"
 postconf -P "submission/inet/smtpd_sasl_path=smtpd"
 postconf -P "submission/inet/smtpd_sasl_security_options=noanonymous"
 postconf -P "submission/inet/broken_sasl_auth_clients=yes"
-postconf -P "submission/inet/smtpd_sender_login_maps=hash:/etc/postfix/sender_login_maps"
+postconf -P "submission/inet/smtpd_sender_login_maps=regexp:/etc/postfix/sender_login_maps.regexp"
 postconf -P "submission/inet/smtpd_sender_restrictions=reject_sender_login_mismatch"
 postconf -P "submission/inet/smtpd_recipient_restrictions=permit_sasl_authenticated,reject"
 postconf -P "submission/inet/smtpd_delay_reject=no"

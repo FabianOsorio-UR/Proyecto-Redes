@@ -76,7 +76,7 @@ run_compose_step 5 "Levantando Mail Server..." "$ROOT_DIR/mail-server"
 run_compose_step 6 "Levantando Mail Relay..." "$ROOT_DIR/mail-relay"
 
 # PCs come last: they use DNS .20, route through the LAN proxy/firewall path,
-# mount the web CA when present, and preconfigure Thunderbird for mail.
+# mount the web CA when present, and let Thunderbird derive mail from LDAP login.
 run_script_step 7 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
 
 echo -e "${BLUE}==========================================================${NC}"

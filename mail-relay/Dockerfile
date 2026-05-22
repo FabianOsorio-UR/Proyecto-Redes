@@ -5,6 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y \
     postfix \
     libsasl2-modules \
+    ldap-utils \
     mailutils \
     net-tools \
     iputils-ping \

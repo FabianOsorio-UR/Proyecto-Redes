@@ -120,13 +120,59 @@ chmod 600 ~/.vnc/passwd
 
 export DISPLAY=:1
 # Iniciar Xvfb con un pequeño delay para asegurar limpieza
-Xvfb :1 -screen 0 1280x800x24 &
+Xvfb :1 -ac -screen 0 1280x800x24 &
 sleep 3
 
-startxfce4 &
-sleep 2
+dbus-launch --exit-with-session &
 x11vnc -display :1 -nopw -listen localhost -xkb -forever &
+websockify --web /usr/share/novnc/ 6080 localhost:5900 &
+sleep 2
 
-# Iniciar noVNC (ahora apuntando al log para debug)
-echo "Lanzando noVNC en puerto 6080..."
-/usr/share/novnc/utils/launch.sh --vnc localhost:5900 --listen 6080
+# Iniciar el escritorio desde una sesion LDAP, igual que en PC1.
+echo 'export DISPLAY=:1' >> /etc/profile
+echo '
+if [ -n "$DISPLAY" ] && [ "$(id -u)" != "0" ] && [ ! -f /tmp/xfce-started ]; then
+    touch /tmp/xfce-started
+    startxfce4 &
+fi
+' >> /etc/profile
+
+cat > /usr/local/bin/login-pc2.sh <<'LOGIN'
+#!/bin/bash
+while true; do
+    clear
+    echo "======================================"
+    echo "   LABORATORIO DE REDES - PC2 Ubuntu"
+    echo "======================================"
+    echo ""
+    echo -n "PC2-ubuntu login: "
+    read USER
+    echo -n "Password: "
+    read -s PASS
+    echo ""
+
+    USER_DN=$(timeout 5 ldapsearch -x -H ldap://192.168.100.10 \
+      -b "dc=ejemplo,dc=com" \
+      -D "cn=admin,dc=ejemplo,dc=com" -w admin1234 \
+      "uid=$USER" dn -LLL 2>/dev/null | grep "^dn:" | head -1 | sed 's/^dn: //')
+    if [ -n "$USER_DN" ] && timeout 5 ldapwhoami -x -H ldap://192.168.100.10 \
+      -D "$USER_DN" -w "$PASS" >/dev/null 2>&1; then
+        clear
+        echo "Bienvenido, $USER. Iniciando escritorio..."
+        rm -f /tmp/xfce-started 2>/dev/null
+        su - "$USER"
+        clear
+        echo "Sesion cerrada. Presione Enter para continuar."
+        read
+    fi
+    echo ""
+    echo "Credenciales incorrectas."
+    sleep 2
+done
+LOGIN
+chmod +x /usr/local/bin/login-pc2.sh
+
+xterm -display :1 -fullscreen -fg white -bg black -e /usr/local/bin/login-pc2.sh &
+
+echo "PC2 con LOGIN LDAP listo en puerto 6080"
+wait

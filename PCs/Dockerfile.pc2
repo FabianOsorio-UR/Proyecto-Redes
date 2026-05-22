@@ -13,6 +13,8 @@ RUN apt-get update && apt-get install -y software-properties-common gnupg curl &
 RUN apt-get update && apt-get install -y \
     xfce4 \
     xfce4-goodies \
+    dbus-x11 \
+    xterm \
     tightvncserver \
     x11vnc \
     xvfb \
@@ -60,11 +62,15 @@ RUN echo 'export PS1="\[\e[0;32m\]┌──(\[\e[1;34m\]root㉿PC2-ubuntu\[\e[0;
 # 7. Copiar CA del laboratorio (generada por setup.sh del web server)
 COPY lab-ca.crt /usr/local/share/ca-certificates/lab-ca.crt
 
-# 8. Copiar script de arranque
+# 8. Thunderbird genera la cuenta del usuario LDAP que lo ejecuta.
+COPY thunderbird-ldap.sh /usr/local/bin/thunderbird
+RUN chmod +x /usr/local/bin/thunderbird
+
+# 9. Copiar script de arranque
 COPY entrypoint_pc2.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# 8. Puertos
+# 10. Puertos
 EXPOSE 5900 6080
 
 CMD ["/entrypoint.sh"]

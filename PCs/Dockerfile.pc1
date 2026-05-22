@@ -63,11 +63,16 @@ RUN echo 'export PS1="\[\e[0;36m\]┌──(\[\e[1;32m\]redes20261㉿PC1-kali\[\
 # 6. Copiar CA del laboratorio (generada por setup.sh del web server)
 COPY lab-ca.crt /usr/local/share/ca-certificates/lab-ca.crt
 
-# 7. Copiar script de arranque
+# 7. Thunderbird genera la cuenta del usuario LDAP que lo ejecuta.
+COPY thunderbird-ldap.sh /usr/local/bin/thunderbird
+RUN chmod +x /usr/local/bin/thunderbird && \
+    sed -i 's#Exec=/usr/bin/thunderbird#Exec=thunderbird#g' /usr/share/applications/thunderbird.desktop
+
+# 8. Copiar script de arranque
 COPY entrypoint_pc1.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# 7. Puertos (VNC interno y noVNC protegido por Nginx)
+# 9. Puertos (VNC interno y noVNC protegido por Nginx)
 EXPOSE 5900 6080
 
 CMD ["/entrypoint.sh"]

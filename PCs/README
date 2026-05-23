@@ -1,0 +1,145 @@
+# PCs CLIENTES
+
+El microservicio de estaciones de trabajo tiene como objetivo proveer un entorno controlado de auditoría y pruebas de red dentro de la infraestructura general del proyecto. Este microservicio se encarga de desplegar dos estaciones de trabajo virtualizadas mediante contenedores Docker:
+
+- **PC1 - Kali Linux**
+- **PC2 - Ubuntu**
+
+Las estaciones se encuentran alojadas dentro de la LAN privada bajo el segmento de red `220.200.20.0/24`. Este entorno está aislado del exterior para garantizar que las pruebas de seguridad no afecten redes externas.
+
+Dentro del esquema de microservicios, el componente de PCs tiene comunicación exclusiva con el Proxy. El Proxy actúa como el único punto de entrada para los administradores, gestionando las peticiones HTTP y redirigiendo el tráfico hacia los puertos de gestión (`6080` y `6081`) de las estaciones de trabajo.
+
+---
+
+# DESPLIEGUE
+
+El despliegue está automatizado para garantizar la repetibilidad y consistencia del entorno. El archivo `desplegar.sh` realiza:
+
+## Construcción de Imágenes
+
+Compila las imágenes personalizadas (`Dockerfile.pc1` y `Dockerfile.pc2`) inyectando las herramientas de seguridad necesarias.
+
+## Lanzamiento de Contenedores
+
+Se inician los contenedores PC1 y PC2 con IPs estáticas (`.20` y `.30`) y se configuran las rutas de red automáticas.
+
+---
+
+# ARCHIVOS DE CONFIGURACIÓN
+
+## Dockerfile.pc1 / Dockerfile.pc2
+
+Define la receta del sistema operativo, instalando el entorno gráfico XFCE y el arsenal de herramientas de seguridad:
+
+- Metasploit
+- Nmap
+- Wireshark
+- Herramientas de auditoría adicionales
+
+## entrypoint_pc1.sh
+
+Se ejecuta al arrancar el contenedor. Configura:
+
+- Rutas de red
+- Servidor gráfico
+- Proxy interno (`Websockify`)
+- Escudo de seguridad (`Nginx`)
+
+## desplegar.sh
+
+Orquestador principal que:
+
+- Gestiona la red Docker
+- Construye las imágenes
+- Inyecta credenciales de acceso como variables de entorno
+
+---
+
+# CONSIDERACIONES DE SEGURIDAD  
+## (Cambios frente a valores por defecto)
+
+Por defecto, las imágenes de Kali en Docker suelen correr como usuario `root` y sin interfaz gráfica protegida. En este microservicio se realizaron los siguientes cambios por motivos de seguridad:
+
+## De Root a Usuario Limitado
+
+Se eliminó el acceso directo como `root` en la interfaz gráfica, creando el usuario `redes20261` sin privilegios de administrador.
+
+Esto previene que un compromiso inicial de la estación comprometa todo el contenedor.
+
+## De Puertos Abiertos a Autenticación Nginx
+
+Por defecto, noVNC no requiere usuario. Se implementó un Proxy Inverso local (`Nginx`) dentro del contenedor que exige **Basic Authentication** antes de permitir la conexión.
+
+---
+
+# REFUERZOS DE SEGURIDAD
+
+El diseño de este microservicio se alinea con marcos de trabajo reconocidos en la industria.
+
+## Basado en OWASP Top 10
+
+### A01:2021 – Broken Access Control
+
+Se implementó una capa de autenticación robusta en el archivo `entrypoint_pc1.sh` mediante `Nginx`.
+
+Esto asegura que solo personal autorizado con credenciales válidas pueda acceder a la consola de las estaciones.
+
+### A07:2021 – Identification and Authentication Failures
+
+Las contraseñas no se almacenan en texto plano dentro del sistema de archivos del contenedor.
+
+Estas se generan dinámicamente mediante `htpasswd` utilizando algoritmos de hashing durante el arranque.
+
+---
+
+## Basado en MITRE ATT&CK
+
+### Mitigación de T1068 (Exploitation for Privilege Escalation)
+
+Al configurar el entorno gráfico para que corra bajo un usuario sin permisos de `sudo`, se mitiga la posibilidad de que un atacante escale privilegios rápidamente mediante comandos administrativos directos.
+
+### Control de T1043 (Commonly Used Port)
+
+El tráfico de gestión se ha encapsulado y redirigido, permitiendo un monitoreo más claro del uso de puertos no estándar.
+
+---
+
+# ESPECIFICACIONES TÉCNICAS DE REFUERZO
+
+## Archivo entrypoint_pc1.sh
+
+Implementa el hardening del servidor `Nginx`:
+
+- Desactivación del listado de directorios
+- Ocultamiento de la versión del servidor
+- Prevención de técnicas de reconocimiento (Footprinting)
+
+## Aislamiento de Red
+
+El script de despliegue asegura que PC1 y PC2 se comuniquen por una interfaz específica, evitando el **IP Leaking** hacia la red principal del host.
+
+---
+
+# COMPORTAMIENTO ESPERADO
+
+Al finalizar el despliegue, el sistema debe comportarse de la siguiente manera:
+
+## Acceso Restringido
+
+Al intentar ingresar a la URL de PC1, el navegador debe desplegar un cuadro de diálogo solicitando credenciales.
+
+Si el usuario no ingresa `redes20261` y su respectiva contraseña, el servidor denegará la conexión (`Error 401`).
+
+## Interfaz Gráfica Funcional
+
+Tras la autenticación, se debe visualizar el escritorio XFCE de Kali/Ubuntu de forma fluida.
+
+## Privilegios Limitados
+
+Al abrir una terminal dentro de la estación, el prompt debe mostrar al usuario no-root.
+
+Cualquier intento de usar `sudo` debe ser rechazado, confirmando que el entorno es seguro para pruebas controladas.
+
+## Conectividad LAN
+
+Desde PC1 se debe poder realizar un ping exitoso a `220.200.20.30`, confirmando que la red privada está operativa.

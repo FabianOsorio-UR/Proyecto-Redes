@@ -1,0 +1,17 @@
+FROM nextcloud:28-apache
+
+# PHP LDAP extension required by user_ldap app
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends libldap2-dev; \
+    docker-php-ext-configure ldap --with-libdir="lib/$(dpkg-architecture -qDEB_HOST_MULTIARCH)"; \
+    docker-php-ext-install ldap; \
+    rm -rf /var/lib/apt/lists/*
+
+# Pre-install groupfolders app (NC28-compatible, v16.x)
+# Bundled at build time to avoid runtime internet dependency
+ARG GROUPFOLDERS_VERSION=16.0.9
+RUN curl -fsSL -o /tmp/groupfolders.tar.gz \
+        "https://github.com/nextcloud-releases/groupfolders/releases/download/v${GROUPFOLDERS_VERSION}/groupfolders-v${GROUPFOLDERS_VERSION}.tar.gz" && \
+    tar -xzf /tmp/groupfolders.tar.gz -C /usr/src/nextcloud/apps/ && \
+    rm /tmp/groupfolders.tar.gz

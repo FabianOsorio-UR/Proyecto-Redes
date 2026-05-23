@@ -8,7 +8,7 @@ RED='\033[0;31m'
 NC='\033[0m'
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOTAL_STEPS=7
+TOTAL_STEPS=8
 
 die() {
     echo -e "${RED}ERROR: $*${NC}" >&2
@@ -75,9 +75,12 @@ run_script_step 4 "Levantando LDAP y phpLDAPadmin..." "$ROOT_DIR/LDAP" "setup_ld
 run_compose_step 5 "Levantando Mail Server..." "$ROOT_DIR/mail-server"
 run_compose_step 6 "Levantando Mail Relay..." "$ROOT_DIR/mail-relay"
 
+# Nextcloud depends on the private DMZ network, DNS, and LDAP.
+run_script_step 7 "Levantando Servidor de Archivos Nextcloud..." "$ROOT_DIR/Nextcloud-FileServer" "deploy-lab.sh"
+
 # PCs come last: they use DNS .20, route through the LAN proxy/firewall path,
 # mount the web CA when present, and let Thunderbird derive mail from LDAP login.
-run_script_step 7 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
+run_script_step 8 "Levantando PC1 y PC2..." "$ROOT_DIR/PCs" "desplegar.sh"
 
 echo -e "${BLUE}==========================================================${NC}"
 echo -e "${GREEN}    INFRAESTRUCTURA COMPLETA DESPLEGADA Y OPERATIVA       ${NC}"
@@ -88,6 +91,7 @@ echo -e "  - Web Server HTTPS"
 echo -e "  - DNS master interno y DNS slave externo"
 echo -e "  - LDAP y phpLDAPadmin"
 echo -e "  - Mail Server y Mail Relay"
+echo -e "  - Servidor de Archivos Nextcloud"
 echo -e "  - PC1 y PC2"
 echo -e "${YELLOW}Validación de red:${NC}"
 echo -e "  ./unit-tests.sh/test-connectivity.sh"

@@ -133,6 +133,7 @@ fi
 
 FW_LAN="$(get_define FW_LAN)"
 FW_DMZ_PUB="$(get_define FW_DMZ_PUB)"
+FW_DMZ_PRIV="$(get_define FW_DMZ_PRIV)"
 PROXY="$(get_define PROXY)"
 PC1="$(get_define PC1)"
 PC2="$(get_define PC2)"
@@ -144,7 +145,7 @@ DNS_INT="$(get_define DNS_INT)"
 FILE_SRV="$(get_define FILE_SRV)"
 
 section "Direcciones leídas desde firewall/nftables.conf"
-for item in FW_LAN FW_DMZ_PUB PROXY PC1 PC2 DOCKER_HOST_NET WEB_SRV DNS_EXT MAIL_RELAY DNS_INT FILE_SRV; do
+for item in FW_LAN FW_DMZ_PUB FW_DMZ_PRIV PROXY PC1 PC2 DOCKER_HOST_NET WEB_SRV DNS_EXT MAIL_RELAY DNS_INT FILE_SRV; do
     value="${!item}"
     if [ -n "$value" ]; then
         pass "$item = $value"
@@ -161,6 +162,9 @@ require_container PC2
 require_container apache
 require_container dns-master
 require_container dns-slave
+require_container nextcloud_db
+require_container nextcloud_app
+require_container nextcloud_proxy
 
 section "PCs conectadas solo a LAN y enrutando por Proxy"
 exec_ok PC1 "PC1 tiene IP LAN $PC1" "ip -o -4 addr show | grep -q 'inet $PC1/'"
@@ -189,6 +193,8 @@ exec_ok fw-ubuntu "Firewall tiene IP DMZ pública $FW_DMZ_PUB" "ip -o -4 addr sh
 exec_ok fw-ubuntu "nftables.conf carga sin errores" "nft -c -f /etc/nftables.conf"
 exec_ok fw-ubuntu "Firewall permite LAN->DMZ desde PROXY en reglas activas" "nft list ruleset | grep -q \"ip saddr $PROXY ip daddr $WEB_SRV\""
 exec_ok fw-ubuntu "Firewall hace SNAT proxy->web DMZ hacia $FW_DMZ_PUB" "nft list table ip nat | grep -q \"snat to $FW_DMZ_PUB\""
+exec_ok fw-ubuntu "Firewall permite LAN->Servidor de Archivos solo por HTTP/HTTPS" "nft list ruleset | grep -q \"ip daddr $FILE_SRV tcp dport { 80, 443 }\""
+exec_ok fw-ubuntu "Firewall hace SNAT LAN->Servidor de Archivos hacia $FW_DMZ_PRIV" "nft list table ip nat | grep -q \"snat to $FW_DMZ_PRIV\""
 
 section "Servidor Web en DMZ"
 exec_ok apache "Servidor Web apache tiene configuración válida" "httpd -t"
@@ -203,6 +209,16 @@ exec_ok PC1 "PC1 HTTPS valida certificado de www.eltiempo.com" "curl -4 -I -s --
 exec_ok PC2 "PC2 HTTPS valida certificado de www.eltiempo.com" "curl -4 -I -s --fail --max-time 8 https://www.eltiempo.com/ | grep -q '^HTTP/'"
 exec_ok PC2 "PC2 noVNC sigue accesible para Docker Desktop host" "ip route get 192.168.65.1 | grep -q 'via 220.200.20.254'"
 
+section "Servidor de Archivos en DMZ privada"
+exec_ok nextcloud_proxy "Nextcloud proxy tiene IP DMZ privada $FILE_SRV" "ip -o -4 addr show | grep -q 'inet $FILE_SRV/'"
+exec_ok nextcloud_proxy "Nginx de Nextcloud tiene configuración válida" "nginx -t"
+exec_ok nextcloud_proxy "Nextcloud responde localmente por HTTPS" "wget -qO- --no-check-certificate -T 8 https://127.0.0.1/status.php | grep -q '\"installed\":true'"
+exec_ok PC1 "PC1 resuelve misarchivos.com usando DNS externo $DNS_EXT" "getent ahostsv4 misarchivos.com | grep -q '^$FILE_SRV '"
+exec_ok PC2 "PC2 resuelve misarchivos.com usando DNS externo $DNS_EXT" "getent ahostsv4 misarchivos.com | grep -q '^$FILE_SRV '"
+exec_ok PC1 "PC1 alcanza Nextcloud por HTTPS sin permitir ICMP" "curl -kI -s --max-time 8 https://misarchivos.com/status.php | grep -q '^HTTP/'"
+exec_ok PC2 "PC2 alcanza Nextcloud por HTTPS sin permitir ICMP" "curl -kI -s --max-time 8 https://misarchivos.com/status.php | grep -q '^HTTP/'"
+exec_ok PC1 "PC1 no puede hacer ping directo al Servidor de Archivos" "! ping -c 1 -W 2 $FILE_SRV >/dev/null"
+
 section "DNS autoritativo y resolución de dominios"
 exec_ok dns-master "dns-master named.conf válido" "named-checkconf /etc/bind/named.conf"
 exec_ok dns-slave "dns-slave named.conf válido" "named-checkconf /etc/bind/named.conf"
@@ -211,8 +227,11 @@ exec_ok dns-master "Zona micorreo.com en master resuelve MX/host -> $MAIL_RELAY"
 exec_ok dns-master "Zona misarchivos.com en master resuelve -> $FILE_SRV" "dig +short @$DNS_INT misarchivos.com | grep -qx '$FILE_SRV'"
 exec_ok dns-slave "Zona eltiempo.com en slave resuelve www -> $WEB_SRV" "dig +short @$DNS_EXT www.eltiempo.com | grep -qx '$WEB_SRV'"
 exec_ok dns-slave "Zona micorreo.com en slave resuelve -> $MAIL_RELAY" "dig +short @$DNS_EXT micorreo.com | grep -qx '$MAIL_RELAY'"
+exec_ok dns-slave "Zona misarchivos.com en slave resuelve -> $FILE_SRV" "dig +short @$DNS_EXT misarchivos.com | grep -qx '$FILE_SRV'"
 exec_dns_a_ok PC1 "PC1 resuelve www.eltiempo.com usando DNS externo $DNS_EXT" "$DNS_EXT" "www.eltiempo.com" "$WEB_SRV"
 exec_dns_a_ok PC2 "PC2 resuelve www.eltiempo.com usando DNS externo $DNS_EXT" "$DNS_EXT" "www.eltiempo.com" "$WEB_SRV"
+exec_dns_a_ok PC1 "PC1 resuelve misarchivos.com usando DNS externo $DNS_EXT" "$DNS_EXT" "misarchivos.com" "$FILE_SRV"
+exec_dns_a_ok PC2 "PC2 resuelve misarchivos.com usando DNS externo $DNS_EXT" "$DNS_EXT" "misarchivos.com" "$FILE_SRV"
 exec_dns_a_ok PC2 "PC2 resuelve misarchivos.com usando DNS interno $DNS_INT" "$DNS_INT" "misarchivos.com" "$FILE_SRV"
 
 rm -f /tmp/test-connectivity.out

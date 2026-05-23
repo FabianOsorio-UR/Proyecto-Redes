@@ -309,6 +309,12 @@ zone "micorreo.com" {
     masters { ${DNS_MASTER_PRIVATE_IP}; };
     file "/var/cache/bind/db.micorreo.com";
 };
+
+zone "misarchivos.com" {
+    type master;
+    file "/etc/bind/db.misarchivos.com";
+    allow-transfer { none; };
+};
 EOF
 
 
@@ -326,6 +332,7 @@ docker run -d --name dns-slave \
   --cap-add NET_ADMIN \
   --network "$PUBLIC_NET_NAME" --ip "$DNS_SLAVE_PUBLIC_IP" \
   -v "$LAB_DIR/slave/named.conf:/etc/bind/named.conf:ro" \
+  -v "$LAB_DIR/master/db.misarchivos.com:/etc/bind/db.misarchivos.com:ro" \
   "$IMAGE_NAME" >/dev/null
 
 docker network connect --ip "$DNS_SLAVE_PRIVATE_IP" "$PRIVATE_NET_NAME" dns-slave
@@ -351,6 +358,8 @@ docker exec dns-master named-checkzone \
 misarchivos.com /etc/bind/db.misarchivos.com >/dev/null
 
 docker exec dns-slave named-checkconf /etc/bind/named.conf
+docker exec dns-slave named-checkzone \
+misarchivos.com /etc/bind/db.misarchivos.com >/dev/null
 
 sleep 5
 
@@ -381,6 +390,10 @@ echo "--- SLAVE WEB ---"
 docker exec dns-slave dig +short \
 @${DNS_SLAVE_PUBLIC_IP} www.eltiempo.com
 
+echo "--- SLAVE ARCHIVOS ---"
+docker exec dns-slave dig +short \
+@${DNS_SLAVE_PUBLIC_IP} misarchivos.com
+
 echo ""
 echo "============================================================"
 echo "LAB DNS SEGURO LEVANTADO"
@@ -391,7 +404,7 @@ echo ""
 echo "Resoluciones esperadas:"
 echo "www.eltiempo.com  -> ${WEB_IP}"
 echo "micorreo.com      -> ${MAIL_RELAY_IP}"
-echo "misarchivos.com   -> ${FILE_SERVER_IP} (solo en master)"
+echo "misarchivos.com   -> ${FILE_SERVER_IP} (master y copia local en slave sin AXFR)"
 echo ""
 echo "Pruebas manuales desde Ubuntu host:"
 echo "dig @${DNS_MASTER_PRIVATE_IP} www.eltiempo.com"
@@ -399,6 +412,7 @@ echo "dig @${DNS_MASTER_PRIVATE_IP} micorreo.com"
 echo "dig @${DNS_MASTER_PRIVATE_IP} misarchivos.com"
 echo "dig @${DNS_SLAVE_PUBLIC_IP} www.eltiempo.com"
 echo "dig @${DNS_SLAVE_PUBLIC_IP} micorreo.com"
+echo "dig @${DNS_SLAVE_PUBLIC_IP} misarchivos.com"
 echo ""
 echo "Logs:"
 echo "docker exec -it dns-master tail -f /var/log/named/dns.log"
